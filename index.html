@@ -356,6 +356,15 @@ function hexBadge(rank, size = 92) {
   const pts = [...Array(6)].map((_, i) => { const a = Math.PI / 6 + i * Math.PI / 3; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cx + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
   return `<svg width="${size}" height="${size}" style="flex:none;filter:drop-shadow(0 0 10px ${c}55)"><polygon points="${pts}" fill="${c}22" stroke="${c}66" stroke-width="6"/><polygon points="${pts}" fill="none" stroke="${c}" stroke-width="2"/><text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" fill="${c}" font-size="${size / 2.8}" font-weight="800" font-family="-apple-system,sans-serif">${esc(rank)}</text></svg>`;
 }
+const STOPS = [[0,[232,54,79]],[.2,[255,159,67]],[.4,[250,204,21]],[.6,[46,230,166]],[.8,[79,123,255]],[1,[229,195,106]]];
+function grad(f) {
+  f = Math.max(0, Math.min(1, f || 0));
+  for (let i = 0; i < STOPS.length - 1; i++) {
+    const [a, ca] = STOPS[i], [b, cb] = STOPS[i + 1];
+    if (f <= b) { const t = (f - a) / (b - a); return 'rgb(' + ca.map((x, j) => Math.round(x + (cb[j] - x) * t)).join(',') + ')'; }
+  }
+  return 'rgb(229,195,106)';
+}
 const bar = (v, c) => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, v * 100))}%;background:${c}"></i></div>`;
 const typeCol = t => ({ds: 'var(--red)', concours: 'var(--red)', colle: 'var(--violet)', 'devoir à rendre': 'var(--gold)', 'concours blanc': 'var(--orange)', vacances: 'var(--green)'}[String(t || '').toLowerCase()] || 'var(--blue)');
 
@@ -374,7 +383,7 @@ function viewHome() {
    <div class="row" style="gap:16px">${hexBadge(rank)}<div class="sp">
     <div class="bold" style="font-size:19px;color:${rankCol(rank)}">${esc(rank)} · ${RANK_NAME[String(rank)[0]] || ''}</div>
     <div class="small muted">${s ? `Score ${num(s.final_score).toFixed(1).replace('.', ',')} / 100` : 'Ouvre Road to X sur le PC pour publier le rang.'}</div>
-    ${s && s.ratio != null ? `<div class="bold" style="margin-top:4px">Ratio ${num(s.ratio).toFixed(1).replace('.', ',')} %</div>` : ''}
+    ${s && s.ratio != null ? `<div class="bold" style="margin-top:4px">Ratio <span style="color:${grad(num(s.ratio) / 100)}">${num(s.ratio).toFixed(1).replace('.', ',')} %</span></div><div style="margin-top:5px">${bar(num(s.ratio) / 100, grad(num(s.ratio) / 100))}</div>` : ''}
     ${s ? `<div class="row small" style="gap:14px;margin-top:6px"><span><b style="color:var(--blue)">COURS</b> ${hm(num(s.courses_h))}</span><span><b style="color:var(--cyan)">PERSO</b> ${hm(num(s.work_h))}</span><span><b style="color:var(--red)">PERDU</b> ${hm(num(s.lost_h))}</span></div>` : ''}
    </div></div>
    ${s && s.updated_at ? `<div class="small muted" style="margin-top:8px">Mis à jour ${esc(parseDT(s.updated_at)?.toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}))}</div>` : ''}</div>
@@ -404,7 +413,7 @@ function viewGoals() {
     const c = GOAL_COL[cat] || 'var(--blue)', tgt = Math.max(1e-6, num(g.target)), cur = num(g.current);
     return `<div class="item"><div class="row"><span class="tag" style="background:${c}2e;color:${c}">${GOAL_LAB[cat] || 'COURS'}</span><b class="sp">${esc(g.title)}</b>
       ${done ? '<span style="color:var(--green)">✓</span>' : `<button class="btn sm" style="--c:${c}" data-act="plus" data-id="${g._rtx_id}">+1</button>`}</div>
-      <div style="margin:8px 0">${bar(cur / tgt, done ? 'var(--green)' : c)}</div>
+      <div style="margin:8px 0">${bar(cur / tgt, grad(done ? 1 : cur / tgt))}</div>
       <div class="row small"><span>${+cur.toFixed(2)} / ${+tgt.toFixed(2)} ${esc(g.unit || '')}</span><span class="muted">${esc(g.subject || '')}</span><span class="sp"></span>${dl ? `<b style="color:${late ? 'var(--red)' : 'var(--muted)'}">${dl.toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'})}</b>` : ''}</div>
       <div class="swipe"><button class="btn sm ghost" data-act="minus" data-id="${g._rtx_id}">−1</button><button class="btn sm" style="--c:${done ? 'var(--orange)' : 'var(--green)'}" data-act="done" data-id="${g._rtx_id}">${done ? 'Rouvrir' : 'Terminé'}</button><span class="sp"></span><button class="btn sm" style="--c:var(--red)" data-act="delGoal" data-id="${g._rtx_id}">Supprimer</button></div></div>`;
   }).join('') : '<div class="muted">Aucun objectif ne correspond aux filtres.</div>'}</div>
