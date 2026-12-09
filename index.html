@@ -1,9 +1,581 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080f22"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Road to X"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icons/icon-192.png"><link rel="stylesheet" href="style.css"><title>Road to X — V13.2</title></head><body><div class="app-shell">
-<header class="topbar"><div class="brand"><span class="fleur">⚜</span><div><strong>ROAD TO X</strong><small>CONCOURS CPGE 2027 · V13.2</small></div></div><div class="top-actions"><span id="syncStatus" class="sync-status">● Local</span><button class="icon-btn" id="settingsBtn">⚙</button></div></header>
-<section class="hero"><div class="hero-kicker">ONE CHANCE · DISCIPLINE · EXCELLENCE</div><h1>Le temps se transforme<br>en préparation.</h1><div class="target">OBJECTIF · 12 AVRIL 2027 · 08:00</div><div class="countdown" id="countdown">---</div><div class="count-label">JOURS · HEURES · MINUTES · SECONDES</div></section>
-<div class="rank-home" id="homeRanks"></div>
-<div class="metrics"><article><span>TRAVAIL AUJOURD'HUI</span><b id="todayHours">0 h</b></article><article><span>SUJETS TRAITÉS</span><b id="solvedCount">0</b></article><article><span>OBJECTIFS ACTIFS</span><b id="activeGoals">0</b></article></div>
-<section class="timer-card"><div class="section-head"><div><small>CHRONOMÈTRE</small><h2>Session de travail</h2></div><span id="timerState" class="pill">À l'arrêt</span></div><div class="timer-controls"><select id="subject"></select><strong id="elapsed">00:00:00</strong><div class="timer-buttons"><button class="primary" id="startPause">Démarrer</button><button id="finish" class="secondary">Terminer</button></div></div><p class="tiny muted">Le temps est horodaté : il continue à être compté lorsque tu changes d'application. Il se réactualise à ton retour.</p></section>
-<nav class="tabs" id="tabs"><button class="active" data-page="home">Accueil</button><button data-page="timetable">Emploi du temps</button><button data-page="calendar">Calendrier</button><button data-page="goals">Objectifs</button><button data-page="stats">Statistiques</button><button data-page="progression">Progression</button><button data-page="notes">Notes</button><button data-page="digital">Temps numérique</button><button data-page="ranks">Rangs</button><button data-page="deen">Dîn</button><button data-page="hygiene">Hygiène</button><button data-page="more">Plus</button></nav><main id="page"></main><footer>ROAD TO X <span>·</span> ONE CHANCE.</footer></div>
-<dialog id="settingsDialog"><form method="dialog"><div class="dialog-head"><h2>Synchronisation</h2><button class="icon-btn" value="cancel">✕</button></div><p class="muted">Utilise le même projet Supabase que Road to X PC. La synchronisation transporte le fichier de données complet.</p><label>URL Supabase<input id="sbUrl" type="url"></label><label>Clé publique<input id="sbKey"></label><label>E-mail<input id="sbEmail" type="email"></label><label>Mot de passe<input id="sbPassword" type="password"></label><button type="button" class="primary full" id="connectBtn">Se connecter</button><button type="button" class="secondary full" id="pullBtn">Récupérer les données PC → iPhone</button><button type="button" class="secondary full" id="pushBtn">Envoyer les données iPhone vers le cloud</button><p class="tiny muted">Attention : si les données PC sont les plus récentes, envoie-les depuis le PC avant de récupérer le cloud ici.</p></form></dialog>
-<dialog id="itemDialog"><form method="dialog" id="itemForm"><div class="dialog-head"><h2 id="itemTitle">Ajouter</h2><button class="icon-btn" value="cancel">✕</button></div><div id="itemFields"></div><button class="primary full" value="default">Enregistrer</button></form></dialog><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Road to X">
+<meta name="theme-color" content="#050918">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Road to X</title>
+<style>
+:root{--bg:#050918;--panel:#0B1330;--panel2:#101A3D;--panel3:#16224D;--line:#1A2754;--text:#EEF2FF;--soft:#C3CCE8;--muted:#7F8BB3;
+--cyan:#3BE8FF;--violet:#8B7CFF;--red:#E8364F;--gold:#E5C36A;--green:#2EE6A6;--orange:#FF9F43;--blue:#4F7BFF}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 calc(78px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+header img{width:34px;height:34px;border-radius:9px}
+header h1{font-size:22px;margin:0;font-weight:800;letter-spacing:.3px}
+header .sync{margin-left:auto;font-size:11px;color:var(--muted);text-align:right}
+main{padding:6px 16px 20px;max-width:640px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;left:16px;right:16px;top:0;height:2px;background:var(--accent,var(--cyan));border-radius:2px}
+.kick{font-size:11px;font-weight:800;color:var(--soft);letter-spacing:.7px;text-transform:uppercase;margin-bottom:10px}
+.muted{color:var(--muted)}.small{font-size:12px}.bold{font-weight:700}
+.row{display:flex;align-items:center;gap:10px}.sp{flex:1}
+.big{font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.btn{appearance:none;border:1px solid var(--c,var(--cyan));background:color-mix(in srgb,var(--c,var(--cyan)) 18%,transparent);color:#fff;
+ font:700 14px/1 inherit;font-family:inherit;padding:11px 15px;border-radius:11px;cursor:pointer}
+.btn:active{transform:scale(.97);background:color-mix(in srgb,var(--c,var(--cyan)) 32%,transparent)}
+.btn.full{width:100%}.btn.sm{padding:7px 11px;font-size:13px;border-radius:9px}
+.btn.ghost{--c:var(--line);background:var(--panel2);color:var(--soft)}
+.btn:disabled{opacity:.4}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;appearance:none;border:0;background:none;color:var(--muted);font:700 13px inherit;font-family:inherit;padding:8px 4px;border-radius:8px}
+.seg button.on{background:#123A55;color:#fff;box-shadow:inset 0 0 0 1px var(--cyan)}
+.bar{height:6px;background:var(--panel3);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;border-radius:6px}
+.tag{font-size:10px;font-weight:800;padding:3px 7px;border-radius:6px}
+.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}
+input,select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:15px inherit;font-family:inherit;-webkit-appearance:none}
+input:focus,select:focus{outline:none;border-color:var(--cyan)}
+label{display:block;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 5px}
+.grid2>*{min-width:0}input[type=datetime-local],input[type=date]{min-width:0;max-width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(6,11,31,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+ border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;appearance:none;border:0;background:none;color:var(--muted);font:600 10px inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0}
+nav button svg{width:24px;height:24px}nav button.on{color:var(--cyan)}
+.dots span{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--panel3);margin-left:5px}.dots span.on{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.toggle{width:50px;height:30px;border-radius:15px;background:var(--panel3);position:relative;border:0;flex:none}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s}
+.toggle.on{background:var(--green)}.toggle.on::after{left:23px}
+.err{color:var(--red);font-size:13px;margin-top:8px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));background:var(--panel3);border:1px solid var(--cyan);border-radius:12px;padding:12px 14px;font-size:14px;z-index:9;transition:.25s}
+.swipe{display:flex;gap:6px;margin-top:8px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;width:min(92vw,480px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<header>
+ <img src="apple-touch-icon.png" alt="">
+ <h1>ROAD TO X</h1>
+ <div class="sync" id="syncInfo"></div>
+</header>
+<main id="view"></main>
+<nav id="nav"></nav>
+<div class="toast" id="toast" style="opacity:0;pointer-events:none"></div>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+// ---------------------------------------------------------------- outils
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const num = v => { const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : Number(v); return isFinite(n) ? n : 0; };
+const utc = (d = new Date()) => d.toISOString().slice(0, 19) + 'Z';
+const local = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const dayKey = (d = new Date()) => local(d).slice(0, 10);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(16) + Math.random().toString(16).slice(2)).replace(/-/g, '');
+function parseDT(t) {
+  if (!t) return null; t = String(t);
+  if (/Z$|[+-]\d\d:\d\d$/.test(t)) { const d = new Date(t); return isNaN(d) ? null : d; }
+  const m = t.match(/^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d))?)?/);
+  return m ? new Date(+m[1], m[2]-1, +m[3], +(m[4]||0), +(m[5]||0), +(m[6]||0)) : null;
+}
+const hm = h => { const m = Math.round(Math.max(0, h) * 60); return `${Math.floor(m/60)}h${pad(m%60)}`; };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const TARGET = new Date(Date.UTC(2027, 3, 12, 6, 0, 0)); // 12 avril 2027, 8 h à Paris
+const SUBJECTS = ['Mathématiques','Physique','Chimie','Informatique','Sciences industrielles','Français','Langues','TIPE'];
+const SUBJ_COL = {'Mathématiques':'#4F7BFF','Physique':'#22D3EE','Chimie':'#34D399','Informatique':'#A78BFA','Sciences industrielles':'#F59E0B','Français':'#F472B6','Langues':'#FB7185','TIPE':'#E5C36A'};
+const GOAL_COL = {cours:'#5B8CFF', td:'#2DD4BF', dm:'#E5C36A'};
+const GOAL_LAB = {cours:'COURS', td:'TD', dm:'DM'};
+const RANK_COL = {Z:'#C084FC',S:'#38BDF8',A:'#34D399',B:'#FACC15',C:'#FB923C',D:'#F87171',E:'#94A3B8'};
+const RANK_NAME = {Z:'Légende',S:'Élite',A:'Excellent',B:'Solide',C:'Correct',D:'Fragile',E:'À reconstruire'};
+const rankCol = r => RANK_COL[String(r||'E')[0]] || '#94A3B8';
+
+// ---------------------------------------------------------------- fusion (identique au PC)
+const ID_LISTS = new Set(['agenda','solved','grades','work_sessions','work','colles','rank_history','human_rank_history','goal_progress_log','milestones','timetable','goals','topic_review_log','sleep_records','food_log','quran_sessions']);
+const PC_ONLY = new Set(['timer','startup_enabled','pc_last_off','last_boot_seen','rank_backfill_needed']);
+const TOMB = '_rtx_deleted';
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (isObj(v)) return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v ?? null);
+}
+const stampOf = v => (isObj(v) && v._rtx_updated) || '';
+const pick = (r, l) => { const rs = stampOf(r), ls = stampOf(l); return rs && rs > ls ? r : l; };
+function naturalKey(coll, it) {
+  if (!isObj(it)) return 'v:' + canon(it);
+  if (coll === 'rank_history' || coll === 'human_rank_history') return 'date:' + String(it.date || '').slice(0, 10);
+  const c = {}; for (const k in it) if (!k.startsWith('_rtx')) c[k] = it[k];
+  return 'h:' + canon(c);
+}
+const itemKey = (coll, it) => isObj(it) && (it._rtx_id || it.id) ? 'id:' + (it._rtx_id || it.id) : naturalKey(coll, it);
+function mergeList(coll, remote, local, tomb) {
+  const byDate = coll === 'rank_history' || coll === 'human_rank_history';
+  const key = it => byDate ? naturalKey(coll, it) : itemKey(coll, it);
+  const order = [], vals = new Map();
+  for (const it of remote) { const k = key(it); if (!vals.has(k)) order.push(k); vals.set(k, it); }
+  for (const it of local) { const k = key(it); if (vals.has(k)) vals.set(k, pick(vals.get(k), it)); else { order.push(k); vals.set(k, it); } }
+  return order.map(k => vals.get(k)).filter(it => !(isObj(it) && it._rtx_id && tomb[it._rtx_id]));
+}
+function mergeValue(key, r, l, tomb) {
+  if (isObj(r) && isObj(l)) {
+    if (r._rtx_updated || l._rtx_updated) return pick(r, l);
+    const out = {...r}; for (const k in l) out[k] = k in r ? mergeValue(k, r[k], l[k], tomb) : l[k]; return out;
+  }
+  if (Array.isArray(r) && Array.isArray(l)) {
+    if ([...r, ...l].every(x => !x || typeof x !== 'object')) {
+      const out = [...r], seen = new Set(r.map(canon));
+      for (const x of l) { const c = canon(x); if (!seen.has(c)) { seen.add(c); out.push(x); } }
+      return out;
+    }
+    return mergeList(key, r, l, tomb);
+  }
+  return l;
+}
+function merge(remote, local, dirty) {
+  const tomb = {};
+  for (const side of [remote[TOMB], local[TOMB]]) if (isObj(side)) for (const [id, s] of Object.entries(side)) if (String(s) > (tomb[id] || '')) tomb[id] = String(s);
+  const out = {};
+  const keys = [...Object.keys(remote), ...Object.keys(local).filter(k => !(k in remote))];
+  for (const k of keys) {
+    if (k === TOMB) continue;
+    const r = remote[k], l = local[k], hasR = k in remote, hasL = k in local;
+    if (PC_ONLY.has(k)) { out[k] = hasR ? r : l; continue; }
+    if (hasR && hasL) {
+      if (ID_LISTS.has(k) && Array.isArray(r) && Array.isArray(l)) out[k] = mergeList(k, r, l, tomb);
+      else out[k] = dirty.has(k) ? mergeValue(k, r, l, tomb) : r;
+    } else if (hasR) out[k] = r;
+    else out[k] = ID_LISTS.has(k) && Array.isArray(l) ? l.filter(it => !(isObj(it) && it._rtx_id && tomb[it._rtx_id])) : l;
+  }
+  out[TOMB] = tomb;
+  return out;
+}
+
+// ---------------------------------------------------------------- état
+const cache = load('rtx_cache', {});
+const S = {
+  cfg: load('rtx_cfg', {}), payload: cache.payload || {}, dirty: new Set(cache.dirty || []),
+  lastSync: cache.lastSync ? new Date(cache.lastSync) : null, remoteStamp: cache.remoteStamp || '',
+  syncing: false, pending: false, error: null, activities: [],
+  tab: load('rtx_tab', 'home'), gStatus: 'En cours', gNature: 'Toutes', chrono: load('rtx_chrono', {start: 0, subject: 'Mathématiques'}),
+};
+const connected = () => !!(S.cfg.url && S.cfg.key && S.cfg.refresh && S.cfg.uid);
+const saveCache = () => store('rtx_cache', {payload: S.payload, dirty: [...S.dirty], lastSync: S.lastSync, remoteStamp: S.remoteStamp});
+const list = k => Array.isArray(S.payload[k]) ? S.payload[k] : [];
+
+// ---------------------------------------------------------------- réseau Supabase
+async function req(url, {method = 'GET', body, token, prefer} = {}) {
+  const h = {apikey: S.cfg.key, 'Content-Type': 'application/json', Accept: 'application/json'};
+  if (token) h.Authorization = 'Bearer ' + token;
+  if (prefer) h.Prefer = prefer;
+  let res;
+  try { res = await fetch(url, {method, headers: h, body: body === undefined ? undefined : JSON.stringify(body)}); }
+  catch (e) { throw new Error('Pas de connexion réseau.'); }
+  const text = await res.text();
+  if (!res.ok) { const e = new Error(`HTTP ${res.status} : ${text.slice(0, 200)}`); e.status = res.status; throw e; }
+  return text ? JSON.parse(text) : null;
+}
+function jwtExp(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch { return 0; } }
+async function refresh() {
+  try {
+    const r = await req(S.cfg.url + '/auth/v1/token?grant_type=refresh_token', {method: 'POST', body: {refresh_token: S.cfg.refresh}});
+    S.cfg.access = r.access_token; if (r.refresh_token) S.cfg.refresh = r.refresh_token; store('rtx_cfg', S.cfg);
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500) { S.cfg.refresh = ''; store('rtx_cfg', S.cfg); render(); throw new Error('Session expirée : reconnecte-toi dans Réglages.'); }
+    throw e;
+  }
+}
+async function call(path, opt = {}) {
+  if (!S.cfg.access || jwtExp(S.cfg.access) < Date.now() / 1000 + 90) await refresh();
+  try { return await req(S.cfg.url + path, {...opt, token: S.cfg.access}); }
+  catch (e) { if (e.status !== 401) throw e; await refresh(); return await req(S.cfg.url + path, {...opt, token: S.cfg.access}); }
+}
+const enc = encodeURIComponent;
+async function login(url, key, email, password) {
+  url = url.trim().replace(/\/+$/, ''); if (!/^https?:\/\//.test(url)) url = 'https://' + url;
+  S.cfg = {...S.cfg, url, key: key.trim()};
+  const r = await req(url + '/auth/v1/token?grant_type=password', {method: 'POST', body: {email: email.trim(), password}});
+  if (!r || !r.access_token || !r.user) throw new Error('Supabase n’a pas renvoyé de session complète.');
+  if (S.cfg.uid && S.cfg.uid !== r.user.id) { S.payload = {}; S.dirty = new Set(); }
+  Object.assign(S.cfg, {email: email.trim(), uid: r.user.id, access: r.access_token, refresh: r.refresh_token || ''});
+  store('rtx_cfg', S.cfg);
+}
+
+async function sync() {
+  if (!connected()) return;
+  if (S.syncing) { S.pending = true; return; }
+  S.syncing = true; S.error = null; renderSync();
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const rows = await call(`/rest/v1/road_to_x_sync?select=payload,updated_at&user_id=eq.${enc(S.cfg.uid)}`) || [];
+      const row = rows[0], remote = (row && isObj(row.payload)) ? row.payload : {}, stamp = row && row.updated_at;
+      const sent = new Set(S.dirty), merged = merge(remote, S.payload, sent);
+      if (row && canon(merged) === canon(remote)) { apply(merged, sent, stamp); break; }
+      const now = new Date().toISOString(); let written = [];
+      if (!row) {
+        try { written = await call('/rest/v1/road_to_x_sync', {method: 'POST', body: {user_id: S.cfg.uid, payload: merged, updated_at: now}, prefer: 'return=representation'}) || []; }
+        catch (e) { if (e.status === 409) continue; throw e; }
+      } else {
+        const f = stamp ? `&updated_at=eq.${enc(stamp)}` : '&updated_at=is.null';
+        written = await call(`/rest/v1/road_to_x_sync?user_id=eq.${enc(S.cfg.uid)}${f}&select=updated_at`, {method: 'PATCH', body: {payload: merged, updated_at: now}, prefer: 'return=representation'}) || [];
+      }
+      if (written.length) { apply(merged, sent, written[0].updated_at); break; }
+      if (attempt === 3) throw new Error('Le PC écrivait en même temps : nouvel essai dans un instant.');
+      await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+    }
+    S.lastSync = new Date(); saveCache(); loadActivities();
+  } catch (e) { S.error = e.message; }
+  finally {
+    S.syncing = false; render();
+    if (S.pending) { S.pending = false; schedule(500); }
+  }
+}
+function apply(merged, sent, stamp) {
+  const still = new Set([...S.dirty].filter(k => !sent.has(k)));
+  S.payload = still.size ? merge(merged, S.payload, still) : merged;
+  S.dirty = still; if (still.size) S.pending = true;
+  if (stamp) S.remoteStamp = stamp;
+}
+let syncTimer = null;
+const schedule = (ms = 1500) => { clearTimeout(syncTimer); syncTimer = setTimeout(sync, ms); };
+async function poll() {
+  if (!connected() || S.syncing || document.hidden) return;
+  try {
+    const rows = await call(`/rest/v1/road_to_x_sync?select=updated_at&user_id=eq.${enc(S.cfg.uid)}`) || [];
+    if (rows[0] && rows[0].updated_at !== S.remoteStamp) sync();
+  } catch {}
+}
+async function loadActivities() {
+  try {
+    const rows = await call(`/rest/v1/screen_activity?select=domain,seconds&day=eq.${dayKey()}&order=seconds.desc`) || [];
+    const m = {}; for (const r of rows) { const d = String(r.domain || '').toLowerCase().replace(/^www\./, ''); m[d] = (m[d] || 0) + num(r.seconds); }
+    S.activities = Object.entries(m).sort((a, b) => b[1] - a[1]);
+  } catch { S.activities = []; }
+  if (S.tab === 'home') render();
+}
+
+// ---------------------------------------------------------------- modifications
+function changed(...keys) { keys.forEach(k => S.dirty.add(k)); saveCache(); render(); schedule(); }
+function append(k, row) { row._rtx_id = row._rtx_id || uid(); row._rtx_updated = utc(); S.payload[k] = [...list(k), row]; return row; }
+function update(k, id, fn) { S.payload[k] = list(k).map(r => r._rtx_id === id ? (fn(r = {...r}), r._rtx_updated = utc(), r) : r); }
+function del(k, id) {
+  S.payload[TOMB] = {...(isObj(S.payload[TOMB]) ? S.payload[TOMB] : {}), [id]: utc()};
+  S.payload[k] = list(k).filter(r => r._rtx_id !== id); changed(k, TOMB);
+}
+function goalProgress(g, delta) {
+  const target = Math.max(1e-6, num(g.target)), cur = num(g.current), next = Math.max(0, cur + delta), real = next - cur;
+  if (Math.abs(real) < 1e-9) return;
+  const now = new Date(), wasDone = !!g.done;
+  update('goals', g._rtx_id, r => {
+    r.current = next;
+    if (next >= target && !r.done) { r.done = true; r.completed_at = local(now); }
+    else if (next < target && r.done) { r.done = false; r.completed_at = ''; }
+  });
+  const base = {date: dayKey(now), at: local(now), goal_id: g._rtx_id, goal_title: g.title || '', category: g.category || 'cours', target, source: 'progress', delta: real};
+  append('goal_progress_log', base);
+  if (next >= target && !wasDone) append('goal_progress_log', {...base, _rtx_id: undefined, source: 'completion', delta: 0});
+  else if (next < target && wasDone) append('goal_progress_log', {...base, _rtx_id: undefined, source: 'reopen', delta: 0});
+  changed('goals', 'goal_progress_log');
+}
+function goalDone(g, done) {
+  const target = num(g.target), cur = num(g.current);
+  if (done && cur < target) return goalProgress(g, target - cur);
+  const now = new Date();
+  update('goals', g._rtx_id, r => { r.done = done; r.completed_at = done ? local(now) : ''; });
+  append('goal_progress_log', {date: dayKey(now), at: local(now), goal_id: g._rtx_id, goal_title: g.title || '', category: g.category || 'cours', target, delta: 0, source: done ? 'completion' : 'reopen'});
+  changed('goals', 'goal_progress_log');
+}
+function addSession(start, end, subject) {
+  if (!(end > start)) return false;
+  let c = new Date(start);
+  while (c < end) {
+    const mid = new Date(c.getFullYear(), c.getMonth(), c.getDate() + 1), stop = end < mid ? end : mid;
+    append('work_sessions', {date: dayKey(c), subject, seconds: Math.round((stop - c) / 1000), start: local(c), end: local(stop), source: 'iphone'});
+    c = stop;
+  }
+  changed('work_sessions'); return true;
+}
+const tracker = () => isObj(S.payload.sleep_tracker) ? S.payload.sleep_tracker : {};
+function toggleSleep() {
+  const t = {...tracker()}, now = new Date();
+  if (t.running) {
+    const a = parseDT(t.started_at), h = a ? (now - a) / 3.6e6 : 0;
+    if (h > 0.05 && h < 20) append('sleep_records', {date: dayKey(now), start: local(a), end: local(now), hours: Math.round(h * 1e4) / 1e4, source: 'iphone'});
+    Object.assign(t, {running: false, started_at: '', last_wake: local(now)});
+    toast(h > 0.05 && h < 20 ? `Nuit enregistrée : ${hm(h)}` : 'Nuit trop courte ou trop longue : ignorée.');
+  } else Object.assign(t, {running: true, started_at: local(now)});
+  t._rtx_updated = utc(); S.payload.sleep_tracker = t; changed('sleep_tracker', 'sleep_records');
+}
+const dayRow = k => (isObj(S.payload[k]) && isObj(S.payload[k][dayKey()])) ? S.payload[k][dayKey()] : {};
+function editDay(k, fn) {
+  const st = {...(isObj(S.payload[k]) ? S.payload[k] : {})}, row = {...dayRow(k)};
+  fn(row); row._rtx_updated = utc(); st[dayKey()] = row; S.payload[k] = st; changed(k);
+}
+function logNow(k) {
+  const s = local(new Date()).slice(0, 16);
+  if (k === 'shower_log') S.payload[k] = [...(Array.isArray(S.payload[k]) ? S.payload[k] : []), s]; else append(k, {at: s});
+  changed(k); toast('Noté.');
+}
+function lastLog(k) {
+  let best = null;
+  for (const it of (Array.isArray(S.payload[k]) ? S.payload[k] : [])) { const d = parseDT(typeof it === 'string' ? it : it && it.at); if (d && (!best || d > best)) best = d; }
+  return best;
+}
+
+// ---------------------------------------------------------------- interface
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 2600); }
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  journal: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  life: '<path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.5 12 21 12 21z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+const TABS = [['home','Accueil'],['goals','Objectifs'],['journal','Journal'],['life','Vie'],['settings','Réglages']];
+function renderNav() {
+  $('#nav').innerHTML = TABS.map(([k, n]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('');
+}
+function renderSync() {
+  const el = $('#syncInfo');
+  if (!connected()) { el.textContent = ''; return; }
+  el.innerHTML = S.syncing ? 'Synchro…' : S.error ? `<span style="color:var(--red)">Erreur synchro</span>` :
+    S.lastSync ? `Synchronisé<br>${S.lastSync.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}` : '';
+}
+function hexBadge(rank, size = 92) {
+  const c = rankCol(rank), r = size / 2 - 5, cx = size / 2;
+  const pts = [...Array(6)].map((_, i) => { const a = Math.PI / 6 + i * Math.PI / 3; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cx + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  return `<svg width="${size}" height="${size}" style="flex:none;filter:drop-shadow(0 0 10px ${c}55)"><polygon points="${pts}" fill="${c}22" stroke="${c}66" stroke-width="6"/><polygon points="${pts}" fill="none" stroke="${c}" stroke-width="2"/><text x="50%" y="53%" text-anchor="middle" dominant-baseline="middle" fill="${c}" font-size="${size / 2.8}" font-weight="800" font-family="-apple-system,sans-serif">${esc(rank)}</text></svg>`;
+}
+const bar = (v, c) => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, v * 100))}%;background:${c}"></i></div>`;
+const typeCol = t => ({ds: 'var(--red)', concours: 'var(--red)', colle: 'var(--violet)', 'devoir à rendre': 'var(--gold)', 'concours blanc': 'var(--orange)', vacances: 'var(--green)'}[String(t || '').toLowerCase()] || 'var(--blue)');
+
+function viewHome() {
+  const s = isObj(S.payload.live_summary) ? S.payload.live_summary : null;
+  const rank = s ? s.final_rank : '—';
+  const t = tracker(), sleepStart = parseDT(t.started_at);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const up = list('agenda').map(a => [parseDT(a.date), a]).filter(([d]) => d && d >= today && d - today < 10 * 864e5).sort((a, b) => a[0] - b[0]).slice(0, 6);
+  const names = {'youtube.com': 'YouTube', 'tiktok.com': 'TikTok', 'instagram.com': 'Instagram', 'spotify.com': 'Spotify', 'netflix.com': 'Netflix', 'twitch.tv': 'Twitch', 'x.com': 'X', 'reddit.com': 'Reddit'};
+  return `
+  <div class="card"><div class="kick">Concours X · 12 avril 2027</div>
+   <div class="row" style="align-items:flex-end"><div class="big" id="cdDays">—</div>
+   <div><div class="bold" style="color:var(--cyan);font-size:13px;letter-spacing:1px">JOURS</div><div class="mono bold" id="cdHms" style="font-size:20px;color:var(--soft)"></div></div></div></div>
+  <div class="card" style="--accent:var(--violet)"><div class="kick">Aujourd'hui · calculé par le PC</div>
+   <div class="row" style="gap:16px">${hexBadge(rank)}<div class="sp">
+    <div class="bold" style="font-size:19px;color:${rankCol(rank)}">${esc(rank)} · ${RANK_NAME[String(rank)[0]] || ''}</div>
+    <div class="small muted">${s ? `Score ${num(s.final_score).toFixed(1).replace('.', ',')} / 100` : 'Ouvre Road to X sur le PC pour publier le rang.'}</div>
+    ${s && s.ratio != null ? `<div class="bold" style="margin-top:4px">Ratio ${num(s.ratio).toFixed(1).replace('.', ',')} %</div>` : ''}
+    ${s ? `<div class="row small" style="gap:14px;margin-top:6px"><span><b style="color:var(--blue)">COURS</b> ${hm(num(s.courses_h))}</span><span><b style="color:var(--cyan)">PERSO</b> ${hm(num(s.work_h))}</span><span><b style="color:var(--red)">PERDU</b> ${hm(num(s.lost_h))}</span></div>` : ''}
+   </div></div>
+   ${s && s.updated_at ? `<div class="small muted" style="margin-top:8px">Mis à jour ${esc(parseDT(s.updated_at)?.toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}))}</div>` : ''}</div>
+  <div class="card" style="--accent:var(--gold)"><div class="kick">Actions rapides</div>
+   ${S.chrono.start ? `<div class="row" style="margin-bottom:10px"><span class="mono bold" id="chronoMini" style="color:var(--cyan)"></span><span class="muted small">${esc(S.chrono.subject)}</span></div>` : ''}
+   <button class="btn full" style="--c:${t.running ? 'var(--gold)' : 'var(--violet)'}" data-act="sleep">${t.running ? '☀︎ Je me réveille' : '☾ Je vais dormir'}</button>
+   ${t.running && sleepStart ? `<div class="small muted" style="margin-top:8px">Nuit commencée à ${sleepStart.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})} — visible aussi sur le PC.</div>` : ''}</div>
+  <div class="card" style="--accent:var(--blue)"><div class="kick">À venir</div>
+   ${up.length ? up.map(([d, a]) => `<div class="row item"><span style="width:3px;height:30px;border-radius:2px;background:${typeCol(a.type)}"></span><div class="sp"><div class="bold">${esc(a.title)}</div><div class="small muted">${d.toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})}${a.start ? ' · ' + esc(a.start) : ''}</div></div><span class="tag" style="color:${typeCol(a.type)}">${esc(String(a.type || '').toUpperCase())}</span></div>`).join('') : '<div class="muted">Rien sur les 10 prochains jours.</div>'}</div>
+  ${S.activities.length ? `<div class="card" style="--accent:var(--red)"><div class="kick">Temps numérique aujourd'hui</div>${S.activities.slice(0, 6).map(([d, sec]) => `<div class="row item"><span class="sp">${esc(names[d] || d)}</span><b style="color:${sec > 3600 ? 'var(--red)' : 'var(--gold)'}">${hm(sec / 3600)}</b></div>`).join('')}</div>` : ''}
+  ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
+  <button class="btn ghost full" data-act="sync" style="margin-top:4px">↻ Synchroniser</button>`;
+}
+
+function viewGoals() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const nat = {Cours: 'cours', TD: 'td', DM: 'dm'}[S.gNature];
+  const rows = list('goals').filter(g => g._rtx_id).map(g => {
+    const dl = parseDT(g.deadline); const done = !!g.done;
+    return {g, dl, done, late: !done && dl && dl < today, cat: String(g.category || 'cours').toLowerCase()};
+  }).filter(r => (S.gStatus === 'En cours' ? !r.done : S.gStatus === 'En retard' ? r.late : S.gStatus === 'Terminés' ? r.done : true) && (!nat || r.cat === nat))
+    .sort((a, b) => (a.dl ? a.dl.getTime() : 9e15) - (b.dl ? b.dl.getTime() : 9e15));
+  const seg = (name, opts, val) => `<div class="seg">${opts.map(o => `<button data-seg="${name}" data-v="${o}" class="${o === val ? 'on' : ''}">${o}</button>`).join('')}</div>`;
+  return `${seg('gStatus', ['En cours', 'En retard', 'Terminés', 'Tous'], S.gStatus)}${seg('gNature', ['Toutes', 'Cours', 'TD', 'DM'], S.gNature)}
+  <div class="card" style="--accent:var(--green)"><div class="row"><div class="kick" style="margin:0">${rows.length} objectif(s)</div><span class="sp"></span><button class="btn sm" data-act="newGoal">＋ Objectif</button></div>
+  ${rows.length ? rows.map(({g, dl, done, late, cat}) => {
+    const c = GOAL_COL[cat] || 'var(--blue)', tgt = Math.max(1e-6, num(g.target)), cur = num(g.current);
+    return `<div class="item"><div class="row"><span class="tag" style="background:${c}2e;color:${c}">${GOAL_LAB[cat] || 'COURS'}</span><b class="sp">${esc(g.title)}</b>
+      ${done ? '<span style="color:var(--green)">✓</span>' : `<button class="btn sm" style="--c:${c}" data-act="plus" data-id="${g._rtx_id}">+1</button>`}</div>
+      <div style="margin:8px 0">${bar(cur / tgt, done ? 'var(--green)' : c)}</div>
+      <div class="row small"><span>${+cur.toFixed(2)} / ${+tgt.toFixed(2)} ${esc(g.unit || '')}</span><span class="muted">${esc(g.subject || '')}</span><span class="sp"></span>${dl ? `<b style="color:${late ? 'var(--red)' : 'var(--muted)'}">${dl.toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'})}</b>` : ''}</div>
+      <div class="swipe"><button class="btn sm ghost" data-act="minus" data-id="${g._rtx_id}">−1</button><button class="btn sm" style="--c:${done ? 'var(--orange)' : 'var(--green)'}" data-act="done" data-id="${g._rtx_id}">${done ? 'Rouvrir' : 'Terminé'}</button><span class="sp"></span><button class="btn sm" style="--c:var(--red)" data-act="delGoal" data-id="${g._rtx_id}">Supprimer</button></div></div>`;
+  }).join('') : '<div class="muted">Aucun objectif ne correspond aux filtres.</div>'}</div>
+  <div class="small muted">Points de rang : TD ×2 · DM ×1,5 · cours ×1.</div>`;
+}
+
+function viewJournal() {
+  const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - 1);
+  const recent = list('work_sessions').filter(s => (parseDT(s.start) || 0) >= since).sort((a, b) => String(b.start).localeCompare(String(a.start)));
+  const opts = sel => SUBJECTS.map(s => `<option ${s === sel ? 'selected' : ''}>${s}</option>`).join('');
+  const now = new Date(), hAgo = new Date(now - 3.6e6);
+  const toInput = d => local(d).slice(0, 16);
+  const yest = new Date(); yest.setDate(yest.getDate() - 1); yest.setHours(23, 30, 0, 0);
+  const wake = new Date(); wake.setHours(7, 0, 0, 0);
+  const t = tracker();
+  return `<div class="card"><div class="kick">Chrono</div>
+   <select id="chSubj" ${S.chrono.start ? 'disabled' : ''}>${opts(S.chrono.subject)}</select>
+   <div class="mono bold" id="chrono" style="font-size:46px;text-align:center;margin:12px 0;color:${S.chrono.start ? 'var(--cyan)' : 'var(--text)'}">00:00:00</div>
+   ${S.chrono.start ? `<button class="btn full" style="--c:var(--red)" data-act="chStop">■ Terminer et enregistrer</button><button class="btn ghost full" style="margin-top:8px" data-act="chCancel">Annuler sans enregistrer</button>`
+     : `<button class="btn full" data-act="chStart">▶ Démarrer</button>`}</div>
+  <div class="card" style="--accent:var(--blue)"><div class="kick">Ajouter une séance passée</div>
+   <label>Matière</label><select id="mSubj">${opts('Mathématiques')}</select>
+   <div class="grid2"><div><label>Début</label><input type="datetime-local" id="mStart" value="${toInput(hAgo)}"></div><div><label>Fin</label><input type="datetime-local" id="mEnd" value="${toInput(now)}"></div></div>
+   <button class="btn full" style="margin-top:12px" data-act="addSession">Enregistrer la séance</button></div>
+  <div class="card" style="--accent:var(--violet)"><div class="kick">Sommeil</div>
+   <button class="btn full" style="--c:${t.running ? 'var(--gold)' : 'var(--violet)'}" data-act="sleep">${t.running ? '☀︎ Je me réveille' : '☾ Je vais dormir'}</button>
+   <div class="grid2"><div><label>Coucher</label><input type="datetime-local" id="nStart" value="${toInput(yest)}"></div><div><label>Réveil</label><input type="datetime-local" id="nEnd" value="${toInput(wake)}"></div></div>
+   <button class="btn ghost full" style="margin-top:12px" data-act="addNight">Ajouter cette nuit</button>
+   <div class="small muted" style="margin-top:8px">Le sommeil n'est jamais compté comme temps perdu ; seul l'excès au-delà de 9 h compte à moitié.</div></div>
+  <div class="card" style="--accent:var(--cyan)"><div class="kick">Séances depuis hier</div>
+   ${recent.length ? recent.map(s => { const a = parseDT(s.start), b = parseDT(s.end); return `<div class="row item"><span style="width:9px;height:9px;border-radius:50%;background:${SUBJ_COL[s.subject] || 'var(--muted)'}"></span>
+    <div class="sp"><b>${esc(s.subject)}</b><div class="small muted">${a ? a.toLocaleString('fr-FR', {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : ''} → ${b ? b.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'}) : ''} · ${s.source === 'iphone' ? 'iPhone' : 'PC'}</div></div>
+    <b style="color:var(--cyan)">${hm(num(s.seconds) / 3600)}</b><button class="btn sm" style="--c:var(--red)" data-act="delSession" data-id="${s._rtx_id}">✕</button></div>`; }).join('') : '<div class="muted">Aucune séance depuis hier.</div>'}</div>`;
+}
+
+function viewLife() {
+  const h = dayRow('hygiene_daily'), d = dayRow('deen_daily'), teeth = Math.round(num(h.teeth));
+  const logRow = (name, k, every) => {
+    const last = lastLog(k); const today = new Date(); today.setHours(0, 0, 0, 0);
+    const n = last ? Math.round((today - new Date(last.getFullYear(), last.getMonth(), last.getDate())) / 864e5) : null;
+    return `<div class="row item"><div class="sp"><b>${name}</b><div class="small" style="color:${n !== null && n < Math.max(every, 2) ? 'var(--green)' : 'var(--orange)'}">${n === null ? 'jamais noté' : n === 0 ? "aujourd'hui" : `il y a ${n} j`}</div></div><button class="btn sm" data-act="log" data-k="${k}">Fait</button></div>`;
+  };
+  return `<div class="card"><div class="kick">Hygiène — aujourd'hui</div>
+   <div class="row item"><b class="sp">Dents</b><span class="dots">${[0, 1, 2].map(i => `<span class="${i < teeth ? 'on' : ''}"></span>`).join('')}</span>
+    <button class="btn sm ghost" data-act="teeth" data-n="-1">−</button><button class="btn sm" data-act="teeth" data-n="1">+</button></div>
+   ${logRow('Douche', 'shower_log', 1)}${logRow('Ménage', 'cleaning_log', 7)}${logRow('Rasage', 'shaving_log', 3)}</div>
+  <div class="card" style="--accent:var(--gold)"><div class="kick">Prières</div>
+   ${['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map(p => `<div class="row item"><b class="sp">${p}</b><button class="toggle ${d[p] ? 'on' : ''}" data-act="prayer" data-p="${p}" aria-label="${p}"></button></div>`).join('')}
+   <div class="row item"><b class="sp">Coran</b><b style="color:var(--gold)">${Math.round(num(d.quran_minutes))} min</b><button class="btn sm ghost" data-act="quran" data-n="5">+5</button><button class="btn sm ghost" data-act="quran" data-n="10">+10</button></div></div>`;
+}
+
+function viewSettings() {
+  if (!connected()) return viewLogin();
+  return `<div class="card"><div class="kick">Compte</div><div>${esc(S.cfg.email || '')}</div><div class="small muted">${esc(S.cfg.url.replace(/^https?:\/\//, ''))}</div></div>
+  <div class="card" style="--accent:var(--green)"><div class="kick">Synchronisation</div>
+   <div class="small muted">Dernière synchro : ${S.lastSync ? S.lastSync.toLocaleString('fr-FR') : 'jamais'}${S.dirty.size ? ` · ${S.dirty.size} modification(s) en attente` : ''}</div>
+   ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
+   <button class="btn full" style="margin-top:12px" data-act="sync">${S.syncing ? 'Synchronisation…' : '↻ Synchroniser maintenant'}</button>
+   <div class="small muted" style="margin-top:10px">Fusion élément par élément : la modification la plus récente gagne, les suppressions sont propagées, rien n'est écrasé en bloc. Hors connexion, tout part à la prochaine synchro.</div></div>
+  <button class="btn full" style="--c:var(--red)" data-act="logout">Se déconnecter</button>
+  <div class="small muted" style="margin-top:14px;text-align:center">Road to X · iPhone web V14</div>`;
+}
+function viewLogin() {
+  return `<div class="card"><div class="kick">Connexion — même compte que le PC</div>
+   <label>URL Supabase</label><input id="lUrl" autocapitalize="off" autocorrect="off" inputmode="url" placeholder="https://xxxx.supabase.co" value="${esc(S.cfg.url || '')}">
+   <label>Clé publique (anon)</label><input id="lKey" autocapitalize="off" autocorrect="off" value="${esc(S.cfg.key || '')}">
+   <label>E-mail</label><input id="lMail" type="email" autocapitalize="off" value="${esc(S.cfg.email || '')}">
+   <label>Mot de passe</label><input id="lPass" type="password">
+   <button class="btn full" style="margin-top:14px" data-act="login">Se connecter</button>
+   ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
+   <div class="small muted" style="margin-top:10px">La session est gardée et renouvelée automatiquement : plus besoin de se reconnecter toutes les heures.</div></div>`;
+}
+
+function render() {
+  renderNav(); renderSync();
+  if (!connected() && !Object.keys(S.payload).length) { $('#view').innerHTML = viewLogin(); return; }
+  const v = {home: viewHome, goals: viewGoals, journal: viewJournal, life: viewLife, settings: viewSettings}[S.tab] || viewHome;
+  // ne pas détruire un champ en cours de saisie
+  const a = document.activeElement;
+  if (a && a.tagName === 'INPUT' && $('#view').contains(a)) return;
+  $('#view').innerHTML = v();
+  tick();
+}
+function tick() {
+  const secs = Math.max(0, Math.floor((TARGET - Date.now()) / 1000));
+  const d = $('#cdDays'); if (d) { d.textContent = Math.floor(secs / 86400); $('#cdHms').textContent = `${pad(Math.floor(secs % 86400 / 3600))}:${pad(Math.floor(secs % 3600 / 60))}:${pad(secs % 60)}`; }
+  const el = S.chrono.start ? Math.floor((Date.now() - S.chrono.start) / 1000) : 0;
+  const txt = `${pad(Math.floor(el / 3600))}:${pad(Math.floor(el % 3600 / 60))}:${pad(el % 60)}`;
+  const c = $('#chrono'); if (c) c.textContent = txt;
+  const m = $('#chronoMini'); if (m) m.textContent = txt;
+}
+
+// ---------------------------------------------------------------- dialogue « nouvel objectif »
+function newGoal() {
+  const dl = new Date(Date.now() + 7 * 864e5);
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form method="dialog" id="gForm"><div class="kick">Nouvel objectif</div>
+   <label>Intitulé</label><input id="gTitle" required>
+   <label>Nature</label><div class="seg" id="gCat">${['Cours', 'TD', 'DM'].map(o => `<button type="button" data-v="${o.toLowerCase()}" class="${o === 'TD' ? 'on' : ''}">${o}</button>`).join('')}</div>
+   <label>Matière</label><select id="gSubj">${SUBJECTS.map(s => `<option>${s}</option>`).join('')}</select>
+   <div class="grid2"><div><label>Quantité</label><input id="gTarget" inputmode="decimal" value="10"></div><div><label>Unité</label><input id="gUnit" value="exercices"></div></div>
+   <label>Échéance (facultatif)</label><input type="date" id="gDl" value="${dayKey(dl)}">
+   <div class="row" style="margin-top:16px"><button type="button" class="btn ghost" id="gCancel">Annuler</button><span class="sp"></span><button class="btn" type="submit">Ajouter</button></div></form>`;
+  let cat = 'td';
+  dlg.querySelectorAll('#gCat button').forEach(b => b.onclick = () => { cat = b.dataset.v; dlg.querySelectorAll('#gCat button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#gCancel').onclick = () => dlg.close();
+  $('#gForm').onsubmit = e => {
+    const title = $('#gTitle').value.trim(), target = num($('#gTarget').value);
+    if (!title || target <= 0) { e.preventDefault(); toast('Intitulé et quantité positive requis.'); return; }
+    append('goals', {title, category: cat, subject: $('#gSubj').value, target, current: 0, unit: $('#gUnit').value.trim(), deadline: $('#gDl').value || '', done: false, created_at: local(new Date())});
+    changed('goals'); toast('Objectif ajouté.');
+  };
+  dlg.showModal();
+}
+
+// ---------------------------------------------------------------- événements
+document.addEventListener('click', async e => {
+  const tb = e.target.closest('[data-tab]');
+  if (tb) { S.tab = tb.dataset.tab; store('rtx_tab', S.tab); document.activeElement?.blur(); render(); scrollTo(0, 0); return; }
+  const sg = e.target.closest('[data-seg]');
+  if (sg) { S[sg.dataset.seg] = sg.dataset.v; render(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, goal = () => list('goals').find(g => g._rtx_id === b.dataset.id);
+  switch (act) {
+    case 'sync': sync(); break;
+    case 'sleep': toggleSleep(); break;
+    case 'plus': { const g = goal(); if (g) goalProgress(g, 1); break; }
+    case 'minus': { const g = goal(); if (g) goalProgress(g, -1); break; }
+    case 'done': { const g = goal(); if (g) goalDone(g, !g.done); break; }
+    case 'delGoal': { const g = goal(); if (g && confirm(`Supprimer « ${g.title} » ?`)) del('goals', g._rtx_id); break; }
+    case 'newGoal': newGoal(); break;
+    case 'chStart': S.chrono = {start: Date.now(), subject: $('#chSubj').value}; store('rtx_chrono', S.chrono); render(); break;
+    case 'chCancel': if (confirm('Annuler la séance en cours sans l’enregistrer ?')) { S.chrono = {start: 0, subject: S.chrono.subject}; store('rtx_chrono', S.chrono); render(); } break;
+    case 'chStop': {
+      const a = new Date(S.chrono.start), now = new Date(), subj = S.chrono.subject;
+      S.chrono = {start: 0, subject: subj}; store('rtx_chrono', S.chrono);
+      if (now - a >= 30000) { addSession(a, now, subj); toast(`Séance enregistrée : ${hm((now - a) / 3.6e6)}`); } else render();
+      break;
+    }
+    case 'addSession': {
+      const a = parseDT($('#mStart').value), z = parseDT($('#mEnd').value);
+      if (!a || !z || z <= a || z - a > 14 * 3.6e6) { toast('Vérifie les horaires (max 14 h).'); break; }
+      document.activeElement?.blur(); addSession(a, z, $('#mSubj').value); toast('Séance ajoutée.'); break;
+    }
+    case 'addNight': {
+      const a = parseDT($('#nStart').value), z = parseDT($('#nEnd').value);
+      if (!a || !z || z <= a || z - a > 16 * 3.6e6) { toast('Vérifie les horaires (max 16 h).'); break; }
+      document.activeElement?.blur();
+      append('sleep_records', {date: dayKey(z), start: local(a), end: local(z), hours: Math.round((z - a) / 3.6e5) / 10, source: 'iphone'});
+      changed('sleep_records'); toast('Nuit ajoutée.'); break;
+    }
+    case 'delSession': if (confirm('Supprimer cette séance ?')) del('work_sessions', b.dataset.id); break;
+    case 'teeth': editDay('hygiene_daily', r => r.teeth = Math.max(0, Math.min(3, Math.round(num(r.teeth)) + +b.dataset.n))); break;
+    case 'log': logNow(b.dataset.k); break;
+    case 'prayer': editDay('deen_daily', r => r[b.dataset.p] = !r[b.dataset.p]); break;
+    case 'quran': editDay('deen_daily', r => r.quran_minutes = Math.max(0, num(r.quran_minutes) + +b.dataset.n)); break;
+    case 'logout': if (confirm('Se déconnecter ? Les données restent sur le téléphone.')) { S.cfg = {url: S.cfg.url, key: S.cfg.key, email: S.cfg.email}; store('rtx_cfg', S.cfg); S.tab = 'settings'; render(); } break;
+    case 'login': {
+      b.disabled = true; b.textContent = 'Connexion…'; S.error = null;
+      try { await login($('#lUrl').value, $('#lKey').value, $('#lMail').value, $('#lPass').value); document.activeElement?.blur(); S.tab = 'home'; render(); await sync(); }
+      catch (err) { S.error = 'Connexion refusée : ' + err.message; document.activeElement?.blur(); render(); }
+      break;
+    }
+  }
+});
+document.addEventListener('change', e => { if (e.target.id === 'chSubj') { S.chrono.subject = e.target.value; store('rtx_chrono', S.chrono); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); sync(); } });
+setInterval(tick, 1000);
+setInterval(poll, 60000);
+render();
+sync();
+</script>
+</body>
+</html>
