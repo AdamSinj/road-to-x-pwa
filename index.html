@@ -3041,7 +3041,7 @@ P.reminders = () => {
 Object.assign(RTX.actions, {
   'pomo:on': () => { unlock(); setCfg({on: !cfg().on}); P.reset(); },
   'pomo:cfg': () => config(),
-  'pomo:focus': () => { const s = st(); if (focusPref() && !s.focus_hidden && T().get().active) prefSet({focus: false}); else { prefSet({focus: true}); s.focus_hidden = false; save(); } },
+  'pomo:focus': () => { const s = st(); prefSet({focus: !focusPref()}); s.focus_hidden = false; save(); focusTick(); },
   'pomo:break': () => doBreak(), 'pomo:water': () => doWater(), 'pomo:skip': () => skip(),
   'pomo:toggle': () => { const t = T().get(); t.running ? T().pause() : T().start(); },
   'pomo:stop': () => T().stop(),
@@ -3312,8 +3312,8 @@ function openForm(row, colle, pre) {
     {key: 'subject', label: 'Matière', type: 'select', options: subs, value: src.subject ? px.canonSubject(src.subject) : subs[0], half: true},
     {key: 'grade', label: 'Note obtenue', value: src.grade ?? '', half: true, num: true}, {key: 'outof', label: 'Barème', value: src.outof ?? '20', half: true, num: true},
     {key: 'rank', label: 'Classement (facultatif)', value: src.rank ?? '', half: true, num: true}, {key: 'class_size', label: 'Effectif (3 pour un trinôme)', value: src.class_size ?? (isC ? 3 : ''), half: true, num: true},
-    {key: 'comment', label: 'Commentaire', value: src.comment ?? ''},
-    {key: 'theme', label: 'Colle / oral · thème', value: src.theme ?? '', mic: true},
+    {key: 'comment', label: 'Commentaire', type: 'textarea', rows: 2, value: src.comment ?? ''},
+    {key: 'theme', label: 'Colle / oral · thème', type: 'textarea', rows: 1, value: src.theme ?? '', mic: true},
     {key: 'questions', label: 'Colle / oral · questions posées', type: 'textarea', value: src.questions ?? '', mic: true},
     {key: 'prep', label: 'Colle / oral · préparation', type: 'textarea', rows: 1, value: src.prep ?? ''},
     {key: 'remarks', label: 'Colle / oral · remarques de l’interrogateur', type: 'textarea', value: src.remarks ?? '', mic: true}]};
@@ -3546,8 +3546,8 @@ function live() {
     return {rec: {ratio: ls.ratio, courses: num(ls.courses_h), work: num(ls.work_h), lost: num(ls.lost_h), sleep: num(ls.sleep_h)}, m: {final: {rank: ls.final_rank, score: ls.final_score}, ...(ls.metrics || {})}, night: [null, true], eng: null, fallback: true};
   }
 }
-const ring = (v, txt, sub) => { const r = 48, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, v || 0)), col = ui.grad(f);
-  return `<svg viewBox="0 0 120 120" width="116" height="116" style="flex:none"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#16224D" stroke-width="11"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 60 60)" style="filter:drop-shadow(0 0 5px ${col}88)"/><text x="60" y="58" text-anchor="middle" fill="#EEF2FF" font-size="21" font-weight="800" font-family="-apple-system,sans-serif">${txt}</text><text x="60" y="76" text-anchor="middle" fill="#7F8BB3" font-size="9" font-weight="700">${sub}</text></svg>`; };
+const ring = (v, txt, sub, cu) => { const r = 48, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, v || 0)), col = ui.grad(f);
+  return `<svg viewBox="0 0 120 120" width="116" height="116" style="flex:none"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#16224D" stroke-width="11"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="0 ${c.toFixed(1)}" data-arc="${(c * f).toFixed(1)}" data-c="${c.toFixed(1)}" transform="rotate(-90 60 60)" style="filter:drop-shadow(0 0 5px ${col}88)"/><text x="60" y="58" text-anchor="middle" fill="#EEF2FF" font-size="21" font-weight="800" font-family="-apple-system,sans-serif"${cu != null ? ` data-cu="${cu}" data-suf="%" data-dec="${Number.isInteger(cu) ? 0 : 1}">0%` : `>${txt}`}</text><text x="60" y="76" text-anchor="middle" fill="#7F8BB3" font-size="9" font-weight="700">${sub}</text></svg>`; };
 
 RTX.page('home', {
   render() {
@@ -3560,7 +3560,7 @@ RTX.page('home', {
       const rec = L.rec, ratio = rec.ratio, fin = (L.m.final || {}), rank = fin.rank || '—';
       const rv = ratio == null ? 0 : interp(ratio, C().RATIO_CURVE || [[0,0],[96,100]]) / 100;
       const rows = [['courses', 'Cours', rec.courses], ['work', 'Travail perso', rec.work], ['lost', 'Temps perdu', rec.lost], ['sleep', 'Sommeil', rec.sleep]];
-      h += ui.card('Ratio du jour', `<div class="row" style="gap:16px">${ring(rv, ratio == null ? '—' : ui.fnum(ratio) + '%', 'AUJOURD’HUI')}<div class="sp">${rows.map(([k, n, v]) => `<div class="row small" style="padding:3px 0"><span class="dot" style="background:${SER[k]}"></span><span class="sp" style="color:var(--soft)">${n}</span><b>${hm(v)}</b></div>`).join('')}</div></div>
+      h += ui.card('Ratio du jour', `<div class="row" style="gap:16px">${ring(rv, ratio == null ? '—' : ui.fnum(ratio) + '%', 'AUJOURD’HUI', ratio == null ? null : ratio)}<div class="sp">${rows.map(([k, n, v]) => `<div class="row small" style="padding:3px 0"><span class="dot" style="background:${SER[k]}"></span><span class="sp" style="color:var(--soft)">${n}</span><b>${hm(v)}</b></div>`).join('')}</div></div>
         <div style="margin-top:12px">${ui.bar(ratio == null ? 0 : ratio / 100, ui.grad(ratio == null ? 0 : ratio / 100), 8)}</div>`, {accent: 'var(--blue)'});
       const order = C().RANK_ORDER || [], thr = C().RANK_THRESHOLDS || [], idx = order.indexOf(rank), keys = C().CRITERIA_KEYS || [], titles = C().CRITERIA_TITLES || {};
       let nxt = 'Rang maximal atteint. Respect.';
@@ -5104,7 +5104,7 @@ const JLAB = ['Ce qui s’est bien passé', 'Ce qui a été difficile', 'Ce que 
 function journalTab() {
   if (!J) jOpen(dayKey());
   let out = ui.card('Journal du soir', `<div class="grid2"><div><label>Jour</label><input id="jDay" type="date" value="${J.day}" data-act-change="sante:jday"></div><div><label>Humeur</label>${rating('j', J.mood)}</div></div>
-    ${JLAB.map((l, i) => `<label style="margin-top:8px">${l}</label><input class="jl" data-i="${i}" id="jl${i}" value="${esc(J.lines[i])}" placeholder="…">`).join('')}
+    ${JLAB.map((l, i) => `<label style="margin-top:8px">${l}</label><textarea class="jl" data-i="${i}" id="jl${i}" rows="2" placeholder="…">${esc(J.lines[i])}</textarea>`).join('')}
     <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${ui.btn('Enregistrer', 'sante:jsave', {})}${SR ? `<button class="btn ghost ${voiceOn ? 'rec' : ''}" data-act="sante:mic">${voiceOn ? '● Écoute… (toucher pour arrêter)' : '🎤 Dicter'}</button>` : ''}${ui.btn('Supprimer', 'sante:jdel', {ghost: true})}</div>
     <div class="small muted" style="margin-top:8px">${SR ? 'Dictée : le texte arrive dans la ligne sélectionnée (reconnaissance vocale fr-FR du navigateur).' : 'Dictée non disponible ici : utilise le micro du clavier iOS (touche 🎤 en bas à droite du clavier).'}</div>`, {accent: 'var(--violet)'});
   const jr = list('journal').slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -6231,10 +6231,30 @@ function doRender() {
   if (ck && html !== undefined && !/class="err"/.test(html)) pageCache.set(S.tab, {key: ck, html});
   const y = window.scrollY, same = view.dataset.page === S.tab;
   view.innerHTML = html; view.dataset.page = S.tab;
+  if (!same) animateIn(view);
   if (same) window.scrollTo(0, y); else { view.classList.remove('pgin'); void view.offsetWidth; view.classList.add('pgin'); clearTimeout(view._pt); view._pt = setTimeout(() => view.classList.remove('pgin'), 900); }
   const p = RTX.pages[S.tab]; if (p && p.after) { try { p.after(view); } catch (e) { console.error(e); } }
   tick();
   if (RTX.hooks.afterRender) RTX.hooks.afterRender();
+}
+// Animation d'arrivée : anneaux qui se remplissent et nombres qui défilent jusqu'à leur valeur.
+function animateIn(root) {
+  root.querySelectorAll('[data-arc]').forEach(el => {
+    const arc = el.dataset.arc, c = el.dataset.c;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.transition = 'stroke-dasharray 1s cubic-bezier(.2,.8,.2,1)';
+      el.style.strokeDasharray = `${arc} ${c}`;
+    }));
+  });
+  root.querySelectorAll('[data-cu]').forEach(el => {
+    const to = parseFloat(el.dataset.cu) || 0, dec = +el.dataset.dec || 0, suf = el.dataset.suf || '', t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 1000), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = (to * e).toFixed(dec).replace('.', ',') + suf;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 window.render = render; window.renderSync = renderSync;
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender) render(); }, 50));
