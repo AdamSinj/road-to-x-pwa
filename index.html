@@ -91,7 +91,16 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 button,.card[data-go],[data-act]{transition:transform .12s,opacity .12s,background .2s}
 button:active,[data-act]:active{transform:scale(.96);opacity:.85}
 #nav button{transition:color .2s,transform .12s}
-@media (prefers-reduced-motion:reduce){#view.pgin>*,#view.pgin .bar>i{animation:none!important}}
+@keyframes growy{from{transform:scaleY(0)}}
+@keyframes draw{from{stroke-dasharray:0 1}to{stroke-dasharray:1 0}}
+@keyframes sweep{from{stroke-dasharray:0 1000}}
+@keyframes fadein{from{opacity:0}}
+#view.pgin .chart rect.gb,#view.pgin .chart rect.barg,#view.pgin .tbar .bar>i{animation-name:growy;animation-duration:.8s;animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:both;transform-box:fill-box;transform-origin:bottom}
+#view.pgin .tbar .bar>i{animation-name:grow;transform-origin:left}
+#view.pgin .chart path.gl{animation:draw 1s ease-out both}
+#view.pgin .chart .gf{animation:fadein .4s ease .7s both}
+#view.pgin circle.gd{animation:sweep .9s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){#view.pgin>*,#view.pgin .bar>i,#view.pgin .chart *,#view.pgin circle.gd{animation:none!important}}
 
 /* ---- V15 : thème clair, taille du texte, recherche, bouton d'en-tête ---- */
 :root{color-scheme:dark}
@@ -509,7 +518,7 @@ ui.stackedBars = (data, o = {}) => {
   const every = Math.ceil(data.length / 7);
   data.forEach((d, i) => {
     let y = H - B; const x = L + i * bw + gap / 2, w = Math.max(1, bw - gap);
-    d.parts.forEach(p => { const h = Math.max(0, (p.v || 0) / max * (H - T - B)); if (h > 0.2) { y -= h; s += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${p.color}" rx="1.5" data-tip="${esc(d.label)} · ${esc(p.name || '')} ${fnum(p.v, 1)} ${unit}"/>`; } });
+    d.parts.forEach(p => { const h = Math.max(0, (p.v || 0) / max * (H - T - B)); if (h > 0.2) { y -= h; s += `<rect class="gb" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${p.color}" rx="1.5" data-tip="${esc(d.label)} · ${esc(p.name || '')} ${fnum(p.v, 1)} ${unit}"/>`; } });
     if (i % every === 0) s += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" fill="#7F8BB3">${esc(d.label)}</text>`;
   });
   return s + '</svg>';
@@ -523,8 +532,8 @@ ui.lineChart = (points, o = {}) => {
   for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#1A2754"/><text x="${L - 4}" y="${y + 3}" text-anchor="end" font-size="9" fill="#7F8BB3">${+v.toFixed(0)}</text>`; }
   let d = '', pen = false;
   points.forEach((p, i) => { if (p.y == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`; pen = true; });
-  if (d) s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px ${color}88)"/>`;
-  points.forEach((p, i) => { if (p.y != null) s += `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${points.length > 40 ? 1.6 : 3}" fill="${color}" data-tip="${esc(p.label)} : ${fnum(p.y, 1)}${o.unit || ''}"/>`; });
+  if (d) s += `<path class="gl" pathLength="1" d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px ${color}88)"/>`;
+  points.forEach((p, i) => { if (p.y != null) s += `<circle class="gf" cx="${X(i).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${points.length > 40 ? 1.6 : 3}" fill="${color}" data-tip="${esc(p.label)} : ${fnum(p.y, 1)}${o.unit || ''}"/>`; });
   const every = Math.ceil(points.length / 6);
   points.forEach((p, i) => { if (i % every === 0) s += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" fill="#7F8BB3">${esc(p.label)}</text>`; });
   return s + '</svg>';
@@ -533,7 +542,7 @@ ui.lineChart = (points, o = {}) => {
 ui.donut = (items, o = {}) => {
   const tot = items.reduce((s, i) => s + Math.max(0, i.value), 0), S = 150, r = 54, c = S / 2, circ = 2 * Math.PI * r;
   let off = 0, s = `<svg viewBox="0 0 ${S} ${S}" style="width:150px;height:150px;flex:none"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#16224D" stroke-width="18"/>`;
-  if (tot > 0) items.forEach(i => { const f = Math.max(0, i.value) / tot, len = f * circ; if (len > 0.5) s += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${i.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${c} ${c})" data-tip="${esc(i.label)} ${fnum(f * 100, 0)} %"/>`; off += len; });
+  if (tot > 0) items.forEach(i => { const f = Math.max(0, i.value) / tot, len = f * circ; if (len > 0.5) s += `<circle class="gd" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${i.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${c} ${c})" data-tip="${esc(i.label)} ${fnum(f * 100, 0)} %"/>`; off += len; });
   s += `<text x="${c}" y="${c - 2}" text-anchor="middle" fill="#EEF2FF" font-size="16" font-weight="800">${esc(o.center ?? '')}</text><text x="${c}" y="${c + 14}" text-anchor="middle" fill="#7F8BB3" font-size="9">${esc(o.sub ?? '')}</text></svg>`;
   const leg = items.filter(i => i.value > 0).map(i => `<div class="row small" style="gap:8px"><span class="dot" style="background:${i.color}"></span><span class="sp">${esc(i.label)}</span><b>${esc(i.text ?? fnum(i.value, 1))}</b></div>`).join('');
   return `<div class="row" style="gap:14px;align-items:center">${s}<div class="sp" style="min-width:0">${leg || '<span class="muted small">Aucune donnée</span>'}</div></div>`;
@@ -2330,6 +2339,137 @@ I.ctx = {
 I.sundayDue = (now = new Date()) => now.getDay() === 0 && now.getHours() >= 18;
 })();
 
+/* ==== pages/_photos.js ==== */
+/* Photos des sujets (copie / correction), rangées à part : IndexedDB sur le téléphone, table Supabase
+   road_to_photos en ligne. Parité PC : v14/rtx_photos.py. La ligne « solved » ne garde que les identifiants. */
+(function () {
+const P = RTX.photos = {};
+const TABLE = 'road_to_photos', MAX_PAGES = 20, MAX_DIM = 1600, QUALITY = 0.65;
+const FIELDS = P.FIELDS = [['photos_copie', 'Ma copie'], ['photos_corr', 'Correction']];
+P.MAX_PAGES = MAX_PAGES;
+const mem = new Map();
+let dbp = null;
+const db = () => dbp || (dbp = new Promise((res, rej) => {
+  const q = indexedDB.open('rtx_photos', 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore('img'); };
+  q.onsuccess = () => res(q.result); q.onerror = () => { dbp = null; rej(q.error); };
+}));
+const idb = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('img', mode), r = fn(t.objectStore('img')); t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error); }); };
+const queue = () => { const q = load('rtx_photo_q', {}); return {up: q.up || [], del: q.del || []}; };
+const setQueue = fn => { const q = queue(); fn(q); store('rtx_photo_q', q); };
+const online = () => !!(S.cfg.url && S.cfg.uid && S.cfg.refresh);
+const own = id => `id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(S.cfg.uid)}`;
+
+P.get = async id => {
+  if (mem.has(id)) return mem.get(id);
+  let data = null;
+  try { data = await idb('readonly', s => s.get(id)); } catch {}
+  if (!data && online()) {
+    try { const rows = await call(`/rest/v1/${TABLE}?select=data&${own(id)}`); data = rows && rows[0] && rows[0].data; if (data) await idb('readwrite', s => s.put(data, id)); } catch {}
+  }
+  if (data) mem.set(id, data);
+  return data || null;
+};
+let busy = false;
+P.flush = async () => {
+  if (busy || !online()) return; busy = true;
+  try {
+    for (const id of queue().up) {
+      const data = await P.get(id);
+      if (data) await call(`/rest/v1/${TABLE}`, {method: 'POST', body: {id, user_id: S.cfg.uid, data}, prefer: 'resolution=merge-duplicates,return=minimal'});
+      setQueue(q => { q.up = q.up.filter(x => x !== id); });
+    }
+    for (const id of queue().del) { await call(`/rest/v1/${TABLE}?${own(id)}`, {method: 'DELETE'}); setQueue(q => { q.del = q.del.filter(x => x !== id); }); }
+    P.lastError = '';
+  } catch (e) { P.lastError = /404|PGRST205|42P01|road_to_photos/.test(e.message || '') ? 'Pour envoyer les photos en ligne, relance le script SQL dans Supabase (une seule fois).' : ''; }
+  finally { busy = false; }
+};
+const shrink = file => new Promise((resolve, reject) => {
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', QUALITY));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible.')); };
+  img.src = url;
+});
+P.pick = camera => new Promise(resolve => {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; if (camera) inp.setAttribute('capture', 'environment'); else inp.multiple = true;
+  inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(inp);
+  let done = false;
+  const fin = v => { if (done) return; done = true; inp.remove(); resolve(v); };
+  inp.addEventListener('change', () => fin([...inp.files]));
+  inp.addEventListener('cancel', () => fin([]));
+  inp.click();
+});
+/** Enregistre des fichiers image ; renvoie les identifiants (au plus `room`). */
+P.addFiles = async (files, room) => {
+  const ids = [];
+  if (files.length > room) toast(`Maximum ${MAX_PAGES} pages.`);
+  for (const f of files.slice(0, Math.max(0, room))) {
+    try {
+      const data = await shrink(f), id = 'ph' + uid().replace(/-/g, '').slice(0, 20);
+      await idb('readwrite', s => s.put(data, id)); mem.set(id, data); setQueue(q => q.up.push(id)); ids.push(id);
+    } catch (e) { toast('Photo non enregistrée : ' + (e && e.message || 'espace insuffisant')); }
+  }
+  P.flush();
+  return ids;
+};
+P.remove = async id => {
+  mem.delete(id);
+  setQueue(q => { q.up = q.up.filter(x => x !== id); if (!q.del.includes(id)) q.del.push(id); });
+  try { await idb('readwrite', s => s.delete(id)); } catch {}
+  P.flush();
+};
+P.removeAll = row => { for (const [k] of FIELDS) for (const id of row[k] || []) P.remove(id); };
+
+/** Remplit les <img data-ph="id"> d'un conteneur. */
+P.fill = root => root.querySelectorAll('img[data-ph]').forEach(async el => {
+  const d = await P.get(el.dataset.ph);
+  if (d) el.src = d; else el.alt = 'indisponible';
+});
+
+/** Visionneuse plein écran : pages, et bascule Copie ↔ Correction sur la même page. */
+P.view = (row, key, index) => {
+  let d = document.getElementById('phView');
+  if (!d) { d = document.createElement('dialog'); d.id = 'phView'; document.body.appendChild(d); }
+  let i = index || 0, k = key;
+  const paint = () => {
+    const ids = row[k] || [], other = FIELDS.find(f => f[0] !== k);
+    i = Math.max(0, Math.min(i, ids.length - 1));
+    d.innerHTML = `<div class="phbar"><button data-v="close">✕</button><span>${esc(FIELDS.find(f => f[0] === k)[1])} · ${ids.length ? i + 1 : 0}/${ids.length}</span><button data-v="swap">${esc(other[1])} ⇄</button></div>
+      <div class="phimg">${ids.length ? `<img data-ph="${esc(ids[i])}" alt="chargement…" data-v="zoom">` : '<p>Aucune page.</p>'}</div>
+      <div class="phbar"><button data-v="prev">◀</button><span class="small">touche la page pour zoomer</span><button data-v="next">▶</button></div>`;
+    P.fill(d);
+  };
+  d.onclick = e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const v = b.dataset.v;
+    if (v === 'close') return d.close();
+    if (v === 'zoom') return b.classList.toggle('big');
+    if (v === 'swap') k = FIELDS.find(f => f[0] !== k)[0]; else i += v === 'next' ? 1 : -1;
+    paint();
+  };
+  paint(); if (!d.open) d.showModal();
+};
+
+const st = document.createElement('style');
+st.textContent = `#phView{width:100vw;height:100vh;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;border:0;background:#000;color:#fff}
+#phView[open]{display:flex;flex-direction:column}#phView .phbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));}
+#phView .phbar+.phimg+.phbar{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}#phView button{appearance:none;background:#ffffff1c;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit}
+#phView .phimg{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}#phView img{display:block;width:100%;height:100%;object-fit:contain}#phView img.big{width:250%;height:auto}
+.phth{width:64px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:10px}
+.phcell{position:relative;display:inline-block;margin:0 10px 10px 0}.phcell b{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}`;
+document.head.appendChild(st);
+window.addEventListener('online', () => P.flush());
+setTimeout(() => P.flush(), 8000);
+setInterval(() => P.flush(), 180000);
+})();
+
 /* ==== pages/_px.js ==== */
 /* Aides partagées des pages Stats / Rang / Notes / Sujets : RTX.px */
 (function () {
@@ -2508,7 +2648,7 @@ function tabPrev() {
     const W = 340, Hh = 190, L = 30, R = 34, T = 10, B = 22, total = f.n - 1 + f.horizon, x = i => L + (W - L - R) * i / Math.max(1, total), y = v => T + (Hh - T - B) * (1 - Math.max(0, Math.min(100, v)) / 100);
     let s = `<svg viewBox="0 0 ${W} ${Hh}" class="chart">`;
     for (let i = 0; i <= 4; i++) { const yy = y(25 * i); s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#1A2754"/><text x="${L - 4}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#7F8BB3">${25 * i}</text>`; }
-    s += `<path d="${f.series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="#3BE8FF" stroke-width="2"/>`;
+    s += `<path class="gl" pathLength="1" d="${f.series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="#3BE8FF" stroke-width="2"/>`;
     const x0 = x(f.n - 1), y0 = y(f.cur), x1 = x(total);
     s += `<polygon points="${x0},${y0} ${x1},${y(f.hi)} ${x1},${y(f.lo)}" fill="#8B7CFF" opacity=".25"/><line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y(f.hat)}" stroke="#8B7CFF" stroke-width="2" stroke-dasharray="5 3"/><circle cx="${x1}" cy="${y(f.hat)}" r="4" fill="#8B7CFF" stroke="#EEF2FF"/>`;
     s += `<text x="${x1 + 5}" y="${y(f.hat) + 3}" font-size="11" font-weight="800" fill="#EEF2FF">${esc(f.rank_hat)}</text><text x="${x1 - 3}" y="${y(f.hi) - 4}" text-anchor="end" font-size="9" fill="#C3CCE8">${esc(f.rank_hi)}</text><text x="${x1 - 3}" y="${y(f.lo) + 11}" text-anchor="end" font-size="9" fill="#C3CCE8">${esc(f.rank_lo)}</text>`;
@@ -2923,7 +3063,7 @@ function cfg() {
 }
 const focusPref = () => !!prefs().focus;
 P.on = () => cfg().on;
-const setCfg = kw => prefSet({pomodoro: {...cfg(), ...kw}});
+const setCfg = kw => prefSet({pomodoro: {...(isObj(prefs().pomodoro) ? prefs().pomodoro : {}), ...cfg(), ...kw}});   // garde les réglages inconnus (ex. verrouillage PC)
 
 // ---- état de la machine (local à l'appareil, survit au rechargement) ------------------------
 let ST = null;
@@ -3057,7 +3197,7 @@ document.head.appendChild(style);
 
 /* ==== pages/goals.js ==== */
 (function () {
-const ui = RTX.ui;
+const ui = RTX.ui, px = RTX.px;
 const GL = {cours: 'COURS', td: 'TD', dm: 'DM'}, GC = {cours: '#5B8CFF', td: '#2DD4BF', dm: '#E5C36A'}, GW = {cours: 1, dm: 1.5, td: 2};
 const CATS = {Cours: 'cours', TD: 'td', DM: 'dm'};
 const D = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
@@ -3167,7 +3307,7 @@ function tableHtml(rows) {
   const body = rows.slice(0, 200).map(g => {
     const cat = g.category || 'cours', c = GC[cat] || GC.cours, pct = tval(g, 'progress'), dl = dkey(g.deadline), late = !g.done && dl && dl < today, st = statusOf(g);
     const scol = g.done ? 'var(--green)' : late ? 'var(--red)' : st === 'Urgent' ? 'var(--orange)' : 'var(--soft)';
-    return `<tr data-act="goals:select" data-id="${esc(g._rtx_id || '')}" style="${sel === g._rtx_id ? 'background:#123552' : ''}"><td><span class="dot" style="background:${c}"></span>${GL[cat] || 'COURS'}</td><td style="white-space:normal;min-width:150px">${esc(ttl(g))}</td><td>${esc(subjOf(g))}</td><td><div class="tbar"><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${ui.grad(g.done ? 1 : pct / 100)}"></i></div><b>${pct.toFixed(0)} %</b></div></td><td>${esc(amountOf(g))}</td><td style="color:${late ? 'var(--red)' : 'var(--text)'}">${dl ? esc(frShort(dl)) : '—'}</td><td style="color:${scol}">${esc(st)}</td></tr>`;
+    return `<tr data-act="goals:select" data-id="${esc(g._rtx_id || '')}" style="${sel === g._rtx_id ? 'background:#123552' : ''}"><td><span class="dot" style="background:${c}"></span>${GL[cat] || 'COURS'}</td><td style="white-space:normal;min-width:150px">${esc(ttl(g))}</td><td><span class="dot" style="background:${px.subjColor(subjOf(g))}"></span> ${esc(subjOf(g))}</td><td><div class="tbar"><div class="bar"><i style="width:${pct.toFixed(1)}%;background:${ui.grad(g.done ? 1 : pct / 100)}"></i></div><b>${pct.toFixed(0)} %</b></div></td><td>${esc(amountOf(g))}</td><td style="color:${late ? 'var(--red)' : 'var(--text)'}">${dl ? esc(frShort(dl)) : '—'}</td><td style="color:${scol}">${esc(st)}</td></tr>`;
   }).join('');
   const sg = list('goals').find(g => g._rtx_id === sel);
   const bt = (a, l, sty = '') => `<button class="btn sm ${sty ? '' : 'ghost'}" style="min-height:40px;min-width:40px;padding:7px 9px;${sty}" data-act="goals:${a}" data-id="${esc(sel)}">${l}</button>`;
@@ -3192,10 +3332,10 @@ function card(g) {
   const id = esc(g._rtx_id || ''), c = GC[cat] || GC.cours;
   const b = (act, label, o = '', sty = '') => `<button class="btn sm ${o}" style="min-height:40px;min-width:40px;padding:7px 9px;${sty}" data-act="goals:${act}" data-id="${id}">${label}</button>`;
   return `<div class="item"><div class="row" style="gap:8px"><span class="tag" style="color:${c};background:${c}22">${GL[cat] || 'COURS'}</span><div class="sp bold" style="overflow-wrap:anywhere">${esc(ttl(g))}</div><span class="small" style="color:${scol};font-weight:700;white-space:nowrap">${esc(status)}</span></div>
-    <div class="small muted" style="margin:4px 0 6px">${esc(subjOf(g))} · échéance <span style="color:${late ? 'var(--red)' : 'var(--soft)'}">${dl ? esc(frShort(dl)) : '—'}</span></div>
+    <div class="small muted" style="margin:4px 0 6px"><span class="dot" style="background:${px.subjColor(subjOf(g))}"></span> ${esc(subjOf(g))} · échéance <span style="color:${late ? 'var(--red)' : 'var(--soft)'}">${dl ? esc(frShort(dl)) : '—'}</span></div>
     <div class="row" style="gap:10px"><div class="bar sp" style="height:8px"><i style="width:${(g.done ? 100 : pct).toFixed(1)}%;background:${ui.grad(g.done ? 1 : pct / 100)}"></i></div><b class="small" style="min-width:42px;text-align:right">${pct.toFixed(0)} %</b></div>
     <div class="small muted" style="margin-top:4px">${amt(cur)} / ${amt(target)} ${esc(g.unit || '')}</div>
-    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${b('plus', '+1')}${b('minus', '−1', 'ghost')}${b('custom', '+…', 'ghost')}${b('toggle', g.done ? 'Rouvrir' : 'Terminer', '', '--c:var(--green)')}${b('edit', 'Modifier', 'ghost')}${b('del', 'Suppr.', 'ghost')}</div></div>`;
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${b('plus', '+1')}${b('minus', '−1', 'ghost')}${b('custom', '+…', 'ghost')}${b('toggle', g.done ? 'Rouvrir' : 'Terminer', '', '--c:var(--green)')}${b('edit', 'Modifier', 'ghost')}${b('dup', 'Dupliquer', 'ghost')}${b('del', 'Suppr.', 'ghost')}</div></div>`;
 }
 
 RTX.page('goals', {
@@ -3235,6 +3375,12 @@ Object.assign(RTX.actions, {
   },
   'goals:toggle': el => { const g = findGoal(el); if (g) goalDone(g, !g.done); },
   'goals:edit': el => { const g = findGoal(el); if (g) return goalDialog(g); },
+  'goals:dup': el => {   // copie d'un objectif : mêmes réglages, progression remise à zéro, non terminé
+    const g = findGoal(el); if (!g) return;
+    const c = {...g, title: (g.title || 'Objectif') + ' (copie)', current: 0, done: false, created_at: local(new Date())};
+    delete c._rtx_id; delete c._rtx_updated; delete c.completed_at; delete c.recurring; delete c.template; delete c.from_template;
+    append('goals', c); changed('goals'); toast('Objectif dupliqué.');
+  },
   'goals:del': async el => { const g = findGoal(el); if (g && await ui.confirm(`Supprimer l’objectif « ${g.title || ''} » ?\nSon historique de progression reste compté.`)) del('goals', g._rtx_id); },
 });
 })();
@@ -3304,7 +3450,7 @@ function paintForm() {
 function dropNew() { if (GF) for (const i of GF.ids) if (!GF.orig.includes(i)) RTX.attach.remove(i); }
 function closeForm() { const d = dlg(); GF = null; RTX.attach.onRemove = null; d.style.cssText = ''; if (d.open) d.close(); }
 function openForm(row, colle, pre) {
-  pre = pre || {}; const src = row || pre, isC = row ? isOral(row) : (colle || !!row || !!Object.keys(pre).length);
+  pre = pre || {}; const src = row || pre, isC = row ? isOral(row) : src.type ? isOral(src) : (colle || !!Object.keys(pre).length);
   const subs = px.subjects(), types = row && row.type && !TYPES.includes(row.type) ? [row.type, ...TYPES] : TYPES;
   GF = {row, pre, ids: [...(row && row.attach || [])], orig: [...(row && row.attach || [])], fields: [
     {key: 'date', label: 'Date', type: 'date', value: src.date ? String(src.date).slice(0, 10) : dayKey()},
@@ -3350,7 +3496,7 @@ function openDetail(row) {
   d.innerHTML = `<div class="kick">${esc(row.type || '')} · ${esc(px.canonSubject(row.subject))}</div><div style="color:var(--gold);font-weight:700">${esc(px.frFull(row.date))} — ${px.f(v, 2)} / 20</div>
    ${sec('Commentaire', row.comment)}${sec('Thème', row.theme)}${sec('Questions', row.questions)}${sec('Préparation', row.prep)}${sec('Remarques de l’interrogateur', row.remarks)}
    <div class="kick" style="margin:12px 0 4px">Photos (correction / copie)</div>${ids.length ? RTX.attach.html(ids, {removable: false}) : '<span class="small muted">Aucune photo.</span>'}
-   <div class="row" style="margin-top:16px;gap:8px"><button type="button" class="btn ghost" data-act="grades:dclose">Fermer</button><span class="sp"></span><button type="button" class="btn" data-act="grades:dedit" data-id="${esc(row._id)}">Modifier</button></div>`;
+   <div class="row" style="margin-top:16px;gap:8px"><button type="button" class="btn ghost" data-act="grades:dclose">Fermer</button><span class="sp"></span><button type="button" class="btn ghost" data-act="grades:dup" data-id="${esc(row._id)}">Dupliquer</button><button type="button" class="btn" data-act="grades:dedit" data-id="${esc(row._id)}">Modifier</button></div>`;
   if (!d.open) d.showModal();
 }
 
@@ -3380,13 +3526,19 @@ function renderOrals() {
     (rows.length ? [...rows].reverse().map(x => { const r = x.o.r, s = px.canonSubject(r.subject); return `<div class="item" data-act="grades:detail" data-id="${esc(x.o.id)}"><div class="row" style="gap:8px"><span class="dot" style="background:${px.subjColor(s)}"></span><span class="sp small">${esc(px.frShort(x.d))} · ${esc(s)}</span>${(r.attach || []).length ? '<span class="small">📷</span>' : ''}<b style="color:${ui.grad(K.interp(x.v, RTX.C.GRADE_CURVE) / 100)}">${px.f(x.v, 2)}</b></div>${r.theme ? `<div class="small">${esc(r.theme)}</div>` : ''}${r.remarks ? `<div class="small muted" style="overflow-wrap:anywhere">${esc(cut(r.remarks, 140))}</div>` : ''}</div>`; }).join('') : ui.empty('Aucun passage de colle / oral enregistré.')), {accent: 'var(--cyan)'});
   return h;
 }
+const targetOf = s => { const t = ((S.payload.prefs || {}).targets || {})[s]; return typeof t === 'number' ? t : null; };
+function targetLine(s, avg) {
+  const t = targetOf(s); if (t == null) return '';
+  const ok = avg >= t - 1e-9;
+  return `<div class="small" style="margin-top:3px;color:${ok ? 'var(--green)' : 'var(--muted)'}">Objectif ${px.f(t, 1)} · ${ok ? 'atteint ✓' : 'encore ' + px.f(t - avg, 2) + ' point(s)'}</div>`;
+}
 function renderMeans() {
   const K = RTX.core, items = itemsFrom(list('grades')), co = (S.payload.prefs && S.payload.prefs.coefs) || {}, r = averages(items, co), vals = items.map(x => x[1]);
   const names = [...new Set([...px.subjects(), ...Object.keys(r.by)])], first = Object.keys(r.by).sort((a, b) => r.by[b].avg - r.by[a].avg)[0] || names[0];
   const opts = names.map(s => `<option ${s === first ? 'selected' : ''}>${esc(s)}</option>`).join('');
   let h = ui.kpis([ui.kpi('Moyenne générale pondérée', r.general == null ? '—' : px.f(r.general, 2), 'coefficients', r.general == null ? '' : ui.grad(K.interp(r.general, RTX.C.GRADE_CURVE) / 100)), ui.kpi('Moyenne simple', vals.length ? px.f(vals.reduce((a, b) => a + b, 0) / vals.length, 2) : '—', `${vals.length} note(s)`)]);
-  h += ui.card('Moyennes par matière <span class="muted" style="text-transform:none">· touche pour le coefficient</span>', Object.keys(r.by).sort((a, b) => r.by[b].avg - r.by[a].avg).map(s => { const x = r.by[s], c = ui.grad(K.interp(x.avg, RTX.C.GRADE_CURVE) / 100);
-    return `<div data-act="grades:coef" data-s="${esc(s)}" style="padding:6px 0"><div class="row small" style="margin-bottom:3px"><span class="dot" style="background:${px.subjColor(s)}"></span><span class="sp">${esc(s)} <span class="muted">(${x.n}) · coef ${String(x.coef).replace('.', ',')}</span></span><b style="color:${c}">${px.f(x.avg, 2)}</b></div>${ui.bar(x.avg / 20, c, 8)}</div>`; }).join('') || ui.empty('Aucune note.'), {accent: 'var(--green)'});
+  h += ui.card('Moyennes par matière <span class="muted" style="text-transform:none">· touche pour le coefficient et l’objectif</span>', Object.keys(r.by).sort((a, b) => r.by[b].avg - r.by[a].avg).map(s => { const x = r.by[s], c = ui.grad(K.interp(x.avg, RTX.C.GRADE_CURVE) / 100);
+    return `<div data-act="grades:coef" data-s="${esc(s)}" style="padding:6px 0"><div class="row small" style="margin-bottom:3px"><span class="dot" style="background:${px.subjColor(s)}"></span><span class="sp">${esc(s)} <span class="muted">(${x.n}) · coef ${String(x.coef).replace('.', ',')}</span></span><b style="color:${c}">${px.f(x.avg, 2)}</b></div>${ui.bar(x.avg / 20, c, 8)}${targetLine(s, x.avg)}</div>`; }).join('') || ui.empty('Aucune note.'), {accent: 'var(--green)'});
   h += ui.card('Simulation', `<div class="small" style="margin-bottom:4px">Si j’ai <input id="simG" inputmode="decimal" value="14" style="width:70px;display:inline-block"> /20 au prochain DS en</div><select id="simS">${opts}</select>
     ${ui.btn('Simuler', 'grades:sim', {sm: true})}<div id="simOut" style="margin:8px 0 14px"></div>
     <div class="small" style="margin-bottom:4px">Pour atteindre <input id="ndT" inputmode="decimal" value="12" style="width:70px;display:inline-block"> de moyenne</div><select id="ndSc"><option>Matière</option><option>Générale</option></select> <select id="ndS">${opts}</select>
@@ -3428,9 +3580,9 @@ function renderResults() {
   let svg = `<svg viewBox="0 0 ${W} ${H}" class="chart"><rect x="${L}" y="${Y(10)}" width="${W - L - R}" height="${Y(0) - Y(10)}" fill="#E8364F" opacity=".1"/>`;
   for (let i = 0; i <= 4; i++) { const v = i * 5, y = Y(v); svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#1A2754"/><text x="${L - 4}" y="${y + 3}" text-anchor="end" font-size="9" fill="#7F8BB3">${v}</text>`; }
   if (pts.length) { const a = pts.reduce((s, o) => s + o.v, 0) / pts.length; svg += `<line x1="${L}" x2="${W - R}" y1="${Y(a)}" y2="${Y(a)}" stroke="#E5C36A" stroke-dasharray="4 4"/><text x="${W - R}" y="${Y(a) - 4}" text-anchor="end" font-size="9" font-weight="700" fill="#E5C36A">moy. ${px.f(a, 2)}</text>`; }
-  if (pts.length > 1) svg += `<path d="${pts.map((o, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(o.v).toFixed(1)).join('')}" fill="none" stroke="#E5C36A" stroke-width="1.5" opacity=".6"/>`;
+  if (pts.length > 1) svg += `<path class="gl" pathLength="1" d="${pts.map((o, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(o.v).toFixed(1)).join('')}" fill="none" stroke="#E5C36A" stroke-width="1.5" opacity=".6"/>`;
   const ev = Math.ceil(pts.length / 5);
-  pts.forEach((o, i) => { svg += `<circle cx="${X(i).toFixed(1)}" cy="${Y(o.v).toFixed(1)}" r="5" fill="${px.subjColor(o.s)}" stroke="#EEF2FF" data-tip="${esc(`${px.frShort(o.d)} · ${o.r.type} ${o.s} : ${px.f(o.v, 2)}/20`)}"/>`;
+  pts.forEach((o, i) => { svg += `<circle class="gf" cx="${X(i).toFixed(1)}" cy="${Y(o.v).toFixed(1)}" r="5" fill="${px.subjColor(o.s)}" stroke="#EEF2FF" data-tip="${esc(`${px.frShort(o.d)} · ${o.r.type} ${o.s} : ${px.f(o.v, 2)}/20`)}"/>`;
     if (i % ev === 0) svg += `<text x="${X(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" fill="#7F8BB3">${pad(o.d.getDate())}/${pad(o.d.getMonth() + 1)}</text>`; });
   svg += '</svg>';
   const used = [...new Set(pts.map(o => o.s))];
@@ -3439,7 +3591,7 @@ function renderResults() {
   // moyennes par matière
   const bs = {}; rows.forEach(o => (bs[o.s] = bs[o.s] || []).push(o.v));
   const ms = Object.entries(bs).map(([s, a]) => [s, a.reduce((x, y) => x + y, 0) / a.length, a.length]).sort((a, b) => b[1] - a[1]);
-  if (ms.length) h += ui.card('Moyenne par matière', ms.map(([s, a, n]) => `<div data-act="ui:seg" data-k="grades:subj" data-v="${esc(s)}" style="padding:5px 0"><div class="row small" style="margin-bottom:3px"><span class="dot" style="background:${px.subjColor(s)}"></span><span class="sp">${esc(s)} <span class="muted">(${n})</span></span><b style="color:${ui.grad(K.interp(a, RTX.C.GRADE_CURVE) / 100)}">${px.f(a, 2)}</b></div>${ui.bar(a / 20, ui.grad(K.interp(a, RTX.C.GRADE_CURVE) / 100), 8)}</div>`).join(''), {accent: 'var(--green)'});
+  if (ms.length) h += ui.card('Moyenne par matière', ms.map(([s, a, n]) => `<div data-act="ui:seg" data-k="grades:subj" data-v="${esc(s)}" style="padding:5px 0"><div class="row small" style="margin-bottom:3px"><span class="dot" style="background:${px.subjColor(s)}"></span><span class="sp">${esc(s)} <span class="muted">(${n})</span></span><b style="color:${ui.grad(K.interp(a, RTX.C.GRADE_CURVE) / 100)}">${px.f(a, 2)}</b></div>${ui.bar(a / 20, ui.grad(K.interp(a, RTX.C.GRADE_CURVE) / 100), 8)}${targetLine(s, a)}</div>`).join(''), {accent: 'var(--green)'});
 
   // classements : percentile
   const cl = rows.filter(o => { const rk = parseInt(o.r.rank), n = parseInt(o.r.class_size); return isFinite(rk) && isFinite(n) && n > 1; }).slice(-30)
@@ -3461,6 +3613,9 @@ RTX.actions['grades:edit'] = el => { const r = px.get('grades', el.dataset.id); 
 RTX.actions['grades:detail'] = el => { const r = px.get('grades', el.dataset.id); if (r) openDetail({...r, _id: el.dataset.id}); };
 RTX.actions['grades:dclose'] = () => { const d = dlg(); if (d.open) d.close(); };
 RTX.actions['grades:dedit'] = el => { const d = dlg(); if (d.open) d.close(); const r = px.get('grades', el.dataset.id); if (r) openForm({...r, _id: el.dataset.id}); };
+RTX.actions['grades:dup'] = el => { const d = dlg(); if (d.open) d.close(); const r = px.get('grades', el.dataset.id); if (!r) return;
+  const pre = {}; for (const k of ['type', 'subject', 'outof', 'class_size', 'comment', ...ORAL]) if (r[k] != null && r[k] !== '') pre[k] = r[k];
+  openForm(null, false, pre); };
 RTX.actions['grades:att'] = async el => { if (!GF) return; await RTX.attach.addTo(GF.ids, {camera: !!el.dataset.cam}); const a = document.getElementById('gfAtt'); if (a) a.innerHTML = attH(); };
 RTX.actions['grades:fcancel'] = () => { dropNew(); closeForm(); };
 RTX.actions['grades:fsave'] = () => { if (GF) saveForm(); };
@@ -3472,12 +3627,13 @@ RTX.actions['grades:prep'] = el => { const a = agendaOf(el); if (!a) return;
 RTX.actions['grades:enter'] = el => { const a = agendaOf(el); if (!a) return;
   const c = px.canonSubject(a.title), subs = px.subjects();
   openForm(null, true, {date: a.date, type: px.isColle(a) ? 'Colle' : 'Oral blanc', subject: subs.includes(c) ? c : subs[0], theme: a.theme || '', questions: a.questions || '', agenda_id: a._rtx_id}); };
-RTX.actions['grades:coef'] = el => { const s = el.dataset.s, cur = ((S.payload.prefs || {}).coefs || {})[s];
-  return ui.dialog({title: 'Coefficient · ' + s, fields: [{key: 'coef', label: 'Coefficient (vide = 1)', value: cur ?? ''}],
-    validate: v => { const t = String(v.coef).trim(); if (t && !(gnum(t) >= 0.1 && gnum(t) <= 100)) return 'Coefficient : nombre entre 0,1 et 100.'; }}).then(v => {
-    if (!v) return; const t = String(v.coef).trim(), co = {...((S.payload.prefs || {}).coefs || {})};
-    if (!t || Math.abs(gnum(t) - 1) < 1e-9) delete co[s]; else co[s] = gnum(t);
-    S.payload.prefs = {...(S.payload.prefs || {}), coefs: co, _rtx_updated: utc()}; changed('prefs'); }); };
+RTX.actions['grades:coef'] = el => { const s = el.dataset.s, pr = S.payload.prefs || {};
+  return ui.dialog({title: s, fields: [{key: 'coef', label: 'Coefficient (vide = 1)', value: (pr.coefs || {})[s] ?? ''}, {key: 'target', label: 'Objectif de moyenne sur 20 (vide = aucun)', value: (pr.targets || {})[s] ?? ''}],
+    validate: v => { const c = String(v.coef).trim(), t = String(v.target).trim(); if (c && !(gnum(c) >= 0.1 && gnum(c) <= 100)) return 'Coefficient : nombre entre 0,1 et 100.'; if (t && !(gnum(t) >= 0 && gnum(t) <= 20)) return 'Objectif : nombre entre 0 et 20.'; }}).then(v => {
+    if (!v) return; const c = String(v.coef).trim(), t = String(v.target).trim(), co = {...((S.payload.prefs || {}).coefs || {})}, tg = {...((S.payload.prefs || {}).targets || {})};
+    if (!c || Math.abs(gnum(c) - 1) < 1e-9) delete co[s]; else co[s] = gnum(c);
+    if (!t) delete tg[s]; else tg[s] = gnum(t);
+    S.payload.prefs = {...(S.payload.prefs || {}), coefs: co, targets: tg, _rtx_updated: utc()}; changed('prefs'); }); };
 RTX.actions['grades:sim'] = () => { const o = document.getElementById('simOut'), x = gnum($v('simG')); if (!(x >= 0 && x <= 20)) { o.innerHTML = '<span style="color:var(--red)">⚠ Note : nombre entre 0 et 20.</span>'; return; }
   const s = $v('simS'), r = simulate(itemsFrom(list('grades')), (S.payload.prefs || {}).coefs || {}, s, x);
   o.textContent = `Avec ${px.f(x, 1)}/20 en ${s} : moyenne ${px.f(r.subject_before, 2)} → ${px.f(r.subject_avg, 2)} · moyenne générale → ${px.f(r.general, 2)}.`; };
@@ -3549,18 +3705,48 @@ function live() {
 const ring = (v, txt, sub, cu) => { const r = 48, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, v || 0)), col = ui.grad(f);
   return `<svg viewBox="0 0 120 120" width="116" height="116" style="flex:none"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#16224D" stroke-width="11"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-dasharray="0 ${c.toFixed(1)}" data-arc="${(c * f).toFixed(1)}" data-c="${c.toFixed(1)}" transform="rotate(-90 60 60)" style="filter:drop-shadow(0 0 5px ${col}88)"/><text x="60" y="58" text-anchor="middle" fill="#EEF2FF" font-size="21" font-weight="800" font-family="-apple-system,sans-serif"${cu != null ? ` data-cu="${cu}" data-suf="%" data-dec="${Number.isInteger(cu) ? 0 : 1}">0%` : `>${txt}`}</text><text x="60" y="76" text-anchor="middle" fill="#7F8BB3" font-size="9" font-weight="700">${sub}</text></svg>`; };
 
+const HOME_CARDS = [['countdown', 'Compte à rebours'], ['ratio', 'Ratio du jour'], ['rank', 'Rang du jour'], ['timer', 'Chrono de travail'], ['quick', 'Ajout rapide'],
+  ['alerts', 'Alertes'], ['concours', 'Concours blanc'], ['revisions', 'À réviser aujourd’hui'], ['sante', 'Santé du jour'], ['streak', 'Série en cours'], ['plan', 'Plan du jour & échéances'],
+  ['pinned', 'Épinglés'], ['today', 'Aujourd’hui & à venir'], ['goals', 'Objectifs prioritaires'], ['week', '7 derniers jours']];
+function homeCfg() {
+  const c = (S.payload.prefs || {}).home_ios || {}, ids = HOME_CARDS.map(x => x[0]);
+  const order = (c.order || []).filter(k => ids.includes(k));
+  ids.forEach((k, i) => { if (!order.includes(k)) order.splice(Math.min(i, order.length), 0, k); });
+  return {order, hidden: c.hidden || []};
+}
+function saveHome(order, hidden) { S.payload.prefs = {...(S.payload.prefs || {}), home_ios: {order, hidden}, _rtx_updated: utc()}; changed('prefs'); }
+function paintCustom() {
+  const d = document.getElementById('dlg'), c = homeCfg(), name = Object.fromEntries(HOME_CARDS);
+  d.innerHTML = `<div class="kick">Personnaliser l’accueil</div><div class="small muted" style="margin-bottom:8px">Bouton : afficher ou masquer. Flèches : déplacer.</div>${c.order.map((k, i) => `<div class="row" style="gap:8px;padding:4px 0"><button class="toggle ${c.hidden.includes(k) ? '' : 'on'}" data-h="t" data-k="${k}" aria-label="Afficher"></button><span class="sp small">${esc(name[k])}</span><button class="btn sm ghost" data-h="u" data-i="${i}" style="min-width:42px;min-height:40px">▲</button><button class="btn sm ghost" data-h="d" data-i="${i}" style="min-width:42px;min-height:40px">▼</button></div>`).join('')}
+    <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" data-h="reset">D’origine</button><span class="sp"></span><button class="btn" data-h="close">Terminé</button></div>`;
+}
+RTX.actions['home:custom'] = () => {
+  const d = document.getElementById('dlg'); d.style.cssText = 'width:min(96vw,520px);max-height:92vh';
+  const end = () => { d.onclick = null; d.onclose = null; d.style.cssText = ''; };
+  d.onclose = () => { end(); render(); }; d.oncancel = () => {};
+  d.onclick = e => {
+    const b = e.target.closest('[data-h]'); if (!b) return;
+    const c = homeCfg(), a = b.dataset.h, i = +b.dataset.i;
+    if (a === 'close') return d.close();
+    if (a === 'reset') saveHome([], []);
+    else if (a === 't') saveHome(c.order, c.hidden.includes(b.dataset.k) ? c.hidden.filter(x => x !== b.dataset.k) : [...c.hidden, b.dataset.k]);
+    else { const j = i + (a === 'u' ? -1 : 1); if (j < 0 || j >= c.order.length) return; [c.order[i], c.order[j]] = [c.order[j], c.order[i]]; saveHome(c.order, c.hidden); }
+    const y = d.scrollTop; paintCustom(); d.scrollTop = y;
+  };
+  paintCustom(); d.showModal();
+};
 RTX.page('home', {
   render() {
     const now = new Date(), hr = now.getHours(), L = live(), t = tget();
     const [cd, ch, cm, cs] = countdown(now), yp = yearProg(now);
-    let h = `<div class="small muted" style="margin:0 2px 8px">${hr >= 18 || hr < 5 ? 'Bonsoir' : 'Bonjour'}</div>`;
-    h += ui.card('Concours X · 12 avril 2027 · 08:00', `<div class="row" style="align-items:flex-end"><span class="big" id="hCd">${cd}</span><div style="padding-bottom:6px"><div style="color:var(--cyan);font-weight:800;font-size:12px">JOURS</div><div class="mono" id="hCdHms" style="font-size:17px;font-weight:700;color:var(--soft)">${pad(ch)}:${pad(cm)}:${pad(cs)}</div></div></div>
+    const parts = {}, hello = `<div class="small muted" style="margin:0 2px 8px">${hr >= 18 || hr < 5 ? 'Bonsoir' : 'Bonjour'}</div>`;
+    parts.countdown = ui.card('Concours X · 12 avril 2027 · 08:00', `<div class="row" style="align-items:flex-end"><span class="big" id="hCd">${cd}</span><div style="padding-bottom:6px"><div style="color:var(--cyan);font-weight:800;font-size:12px">JOURS</div><div class="mono" id="hCdHms" style="font-size:17px;font-weight:700;color:var(--soft)">${pad(ch)}:${pad(cm)}:${pad(cs)}</div></div></div>
       <div style="margin:14px 0 6px">${ui.bar(yp / 100, 'var(--gold)', 6)}</div><div class="small muted">Année de prépa parcourue : ${ui.fnum(yp)} % · rentrée → concours</div>`, {accent: 'var(--cyan)'});
     if (L) {
       const rec = L.rec, ratio = rec.ratio, fin = (L.m.final || {}), rank = fin.rank || '—';
       const rv = ratio == null ? 0 : interp(ratio, C().RATIO_CURVE || [[0,0],[96,100]]) / 100;
       const rows = [['courses', 'Cours', rec.courses], ['work', 'Travail perso', rec.work], ['lost', 'Temps perdu', rec.lost], ['sleep', 'Sommeil', rec.sleep]];
-      h += ui.card('Ratio du jour', `<div class="row" style="gap:16px">${ring(rv, ratio == null ? '—' : ui.fnum(ratio) + '%', 'AUJOURD’HUI', ratio == null ? null : ratio)}<div class="sp">${rows.map(([k, n, v]) => `<div class="row small" style="padding:3px 0"><span class="dot" style="background:${SER[k]}"></span><span class="sp" style="color:var(--soft)">${n}</span><b>${hm(v)}</b></div>`).join('')}</div></div>
+      parts.ratio = ui.card('Ratio du jour', `<div class="row" style="gap:16px">${ring(rv, ratio == null ? '—' : ui.fnum(ratio) + '%', 'AUJOURD’HUI', ratio == null ? null : ratio)}<div class="sp">${rows.map(([k, n, v]) => `<div class="row small" style="padding:3px 0"><span class="dot" style="background:${SER[k]}"></span><span class="sp" style="color:var(--soft)">${n}</span><b>${hm(v)}</b></div>`).join('')}</div></div>
         <div style="margin-top:12px">${ui.bar(ratio == null ? 0 : ratio / 100, ui.grad(ratio == null ? 0 : ratio / 100), 8)}</div>`, {accent: 'var(--blue)'});
       const order = C().RANK_ORDER || [], thr = C().RANK_THRESHOLDS || [], idx = order.indexOf(rank), keys = C().CRITERIA_KEYS || [], titles = C().CRITERIA_TITLES || {};
       let nxt = 'Rang maximal atteint. Respect.';
@@ -3568,27 +3754,27 @@ RTX.page('home', {
         const weak = keys.filter(k => L.m[k] && L.m[k].score != null).sort((a, b) => L.m[a].score - L.m[b].score)[0];
         nxt = `Prochain : ${order[idx - 1]} (+${ui.fnum(thr[idx - 1] - fin.score)} pts).` + (weak ? ` Point faible : ${String(titles[weak] || weak).toLowerCase()}.` : '');
       }
-      h += ui.card('Rang du jour', `<div class="row" style="gap:14px">${ui.hex(rank, 100)}<div class="sp"><div class="bold" style="font-size:17px;color:${ui.rankCol(rank)}">${esc(rank)} · ${esc(ui.rankName(rank))}</div><div class="small muted" style="margin:2px 0 6px">Score ${ui.fnum(fin.score)} / 100</div><div class="small" style="color:var(--soft)">${esc(nxt)}</div></div></div><button class="btn sm" style="margin-top:10px;min-height:40px" data-go="rank">Voir le détail</button>`, {accent: 'var(--violet)'});
-    } else h += ui.card('Rang & ratio', ui.empty('Données en cours de chargement.'));
+      parts.rank = ui.card('Rang du jour', `<div class="row" style="gap:14px">${ui.hex(rank, 100)}<div class="sp"><div class="bold" style="font-size:17px;color:${ui.rankCol(rank)}">${esc(rank)} · ${esc(ui.rankName(rank))}</div><div class="small muted" style="margin:2px 0 6px">Score ${ui.fnum(fin.score)} / 100</div><div class="small" style="color:var(--soft)">${esc(nxt)}</div></div></div><button class="btn sm" style="margin-top:10px;min-height:40px" data-go="rank">Voir le détail</button>`, {accent: 'var(--violet)'});
+    } else parts.ratio = ui.card('Rang & ratio', ui.empty('Données en cours de chargement.'));
     // chrono + sommeil
     const el = elapsed(t), tr = tracker();
     let sl;
     if (tr.running) { const a = parseDT(tr.started_at); sl = `Nuit en cours depuis ${a ? pad(a.getHours()) + ':' + pad(a.getMinutes()) : '…'}.`; }
     else { const n = L && L.night ? L.night[0] : null; sl = 'Nuit dernière : ' + (n != null ? hm(n) : 'non enregistrée'); }
-    h += ui.card('Chrono de travail', `<select data-act-change="home:subject" aria-label="Matière">${subjects().map(s => `<option ${canonS(s) === canonS(t.subject) ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+    parts.timer = ui.card('Chrono de travail', `<select data-act-change="home:subject" aria-label="Matière">${subjects().map(s => `<option ${canonS(s) === canonS(t.subject) ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <div class="mono" id="hTimer" style="font-size:44px;font-weight:800;margin:12px 0 8px;color:${t.running ? 'var(--cyan)' : t.active ? 'var(--orange)' : 'var(--text)'}">${fmtDur(el)}</div>
       <div class="row" style="gap:10px"><button class="btn sp" style="min-height:46px;${t.running ? '--c:var(--gold)' : ''}" data-act="home:timer">${t.running ? '❚❚ Pause' : t.active ? '▶ Reprendre' : '▶ Démarrer'}</button><button class="btn sp" style="--c:var(--red);min-height:46px" data-act="home:stop" ${t.active ? '' : 'disabled'}>■ Terminer</button></div>
       ${RTX.pomo ? RTX.pomo.row() : ''}
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="row" style="gap:10px"><div class="sp small" style="color:var(--soft)" id="hSleep">${esc(sl)}</div><button class="btn" style="min-height:44px;${tr.running ? '--c:var(--gold)' : ''}" data-act="home:sleep">☾ ${tr.running ? 'Je me réveille' : 'Je vais dormir'}</button></div>`, {accent: 'var(--cyan)'});
-    h += RTX.quick ? RTX.quick.card() : '';
-    h += RTX.alertsCard ? RTX.alertsCard() : '';
-    h += RTX.cbCard ? RTX.cbCard() : '';
-    h += RTX.revCard ? RTX.revCard() : '';
-    h += RTX.santeCard ? RTX.santeCard() : '';
-    h += RTX.streakCard ? RTX.streakCard() : '';
-    h += RTX.planCard ? RTX.planCard() : '';
-    h += RTX.pinnedCard ? RTX.pinnedCard() : '';
+    parts.quick = RTX.quick ? RTX.quick.card() : '';
+    parts.alerts = RTX.alertsCard ? RTX.alertsCard() : '';
+    parts.concours = RTX.cbCard ? RTX.cbCard() : '';
+    parts.revisions = RTX.revCard ? RTX.revCard() : '';
+    parts.sante = RTX.santeCard ? RTX.santeCard() : '';
+    parts.streak = RTX.streakCard ? RTX.streakCard() : '';
+    parts.plan = RTX.planCard ? RTX.planCard() : '';
+    parts.pinned = RTX.pinnedCard ? RTX.pinnedCard() : '';
     // aujourd'hui & à venir
     const items = [];
     if (L && L.eng) {
@@ -3602,11 +3788,11 @@ RTX.page('home', {
       const when = d.getTime() === t0.getTime() ? 'Aujourd’hui' : d.getTime() === addDays(t0, 1).getTime() ? 'Demain' : frShort(d);
       items.push([a.title || a.type, when + (a.start ? ` · ${a.start}–${a.end}` : ''), typeColor(a.type), String(a.type || '').toUpperCase()]);
     }
-    h += ui.card('Aujourd’hui & à venir', items.length ? items.slice(0, 11).map(([ti, sub, col, tag]) => `<div class="row" style="padding:6px 0;gap:10px"><span style="width:4px;align-self:stretch;border-radius:3px;background:${col}"></span><div class="sp"><div class="bold">${esc(ti)}</div><div class="small muted">${esc(sub)}</div></div>${tag ? `<span class="tag" style="color:${col};background:${col}22">${esc(tag)}</span>` : ''}</div>`).join('') : ui.empty('Rien de prévu. Journée idéale pour un sujet de concours.'), {accent: 'var(--gold)'});
+    parts.today = ui.card('Aujourd’hui & à venir', items.length ? items.slice(0, 11).map(([ti, sub, col, tag]) => `<div class="row" style="padding:6px 0;gap:10px"><span style="width:4px;align-self:stretch;border-radius:3px;background:${col}"></span><div class="sp"><div class="bold">${esc(ti)}</div><div class="small muted">${esc(sub)}</div></div>${tag ? `<span class="tag" style="color:${col};background:${col}22">${esc(tag)}</span>` : ''}</div>`).join('') : ui.empty('Rien de prévu. Journée idéale pour un sujet de concours.'), {accent: 'var(--gold)'});
     // objectifs prioritaires
     const gl = list('goals').filter(g => !g.done && !g.template).sort((a, b) => (a.deadline || '9999').slice(0, 10).localeCompare((b.deadline || '9999').slice(0, 10)) || (GW[b.category] || 1) - (GW[a.category] || 1)).slice(0, 6);
     const todayK = dayKey();
-    h += ui.card('Objectifs prioritaires', gl.length ? gl.map(g => {
+    parts.goals = ui.card('Objectifs prioritaires', gl.length ? gl.map(g => {
       const cat = g.category || 'cours', tg = Math.max(1e-6, num(g.target) || 1), f = Math.min(1, num(g.current) / tg), dl = (g.deadline || '').slice(0, 10), late = dl && dl < todayK, c = GC[cat] || GC.cours, d = dl ? parseDT(dl) : null;
       return `<div class="row" style="padding:7px 0;gap:10px"><span class="tag" style="color:${c};background:${c}22">${GL[cat] || 'COURS'}</span><div class="sp"><div class="bold" style="overflow-wrap:anywhere">${g.from_template ? '↻ ' : ''}${esc(g.title || '')}</div><div style="margin:4px 0 2px">${ui.bar(f, ui.grad(f), 5)}</div><div class="small" style="color:${late ? 'var(--red)' : 'var(--muted)'}">${d ? esc(frShort(d)) : 'sans date'} · ${ui.fnum(num(g.current), 0)}/${ui.fnum(tg, 0)}</div></div><button class="btn sm" style="min-width:48px;min-height:44px" data-act="home:goal" data-id="${esc(g._rtx_id)}">+1</button></div>`;
     }).join('') : ui.empty('Aucun objectif en cours.'), {accent: 'var(--green)'});
@@ -3615,10 +3801,12 @@ RTX.page('home', {
       try {
         const recs = L.eng.range_records(addDays(t0, -6), t0), DL = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
         const data = recs.map(r => ({label: DL[parseDT(r.date).getDay()], parts: [{v: r.courses, color: SER.courses, name: 'Cours'}, {v: r.work, color: SER.work, name: 'Perso'}, {v: r.lost, color: SER.lost, name: 'Perdu'}]}));
-        h += ui.card('7 derniers jours', ui.stackedBars(data) + ui.legend([{label: 'Cours', color: SER.courses}, {label: 'Perso', color: SER.work}, {label: 'Perdu', color: SER.lost}]), {accent: 'var(--blue)'});
+        parts.week = ui.card('7 derniers jours', ui.stackedBars(data) + ui.legend([{label: 'Cours', color: SER.courses}, {label: 'Perso', color: SER.work}, {label: 'Perdu', color: SER.lost}]), {accent: 'var(--blue)'});
       } catch (e) { console.error(e); }
     }
-    return h;
+    const cfg = homeCfg();
+    return hello + cfg.order.filter(k => !cfg.hidden.includes(k)).map(k => parts[k] || '').join('') +
+      `<button class="btn ghost full" data-act="home:custom" style="margin:4px 0 8px">⚙ Personnaliser l’accueil</button>`;
   },
   tick(root) {
     const now = new Date(), [d, hh, m, s] = countdown(now);
@@ -4644,7 +4832,7 @@ function mistakeForm(row) {
   const collect = v => {
     if (!px.pdate(v.date)) return 'Date illisible.';
     if (!v.text) return 'Décris l’erreur (énoncé / ce qui s’est passé).';
-    const f = {date: px.iso(px.pdate(v.date)), subject: v.subject, topic: v.topic, text: v.text, fix: v.fix, cause: v.cause, redo: !!v.redo, attach: [...F.ids]};
+    const f = {date: px.iso(px.pdate(v.date)), subject: v.subject, topic: v.topic, text: v.text, fix: v.fix, cause: v.cause, redo: !!v.redo, fixed: !!v.fixed, attach: [...F.ids]};
     if (isNew) { row = append('mistakes', f); } else { update('mistakes', row._rtx_id, r => Object.assign(r, f)); row = find('mistakes', row._rtx_id); }
     changed('mistakes');
     if (f.redo) ensureRedo(f.subject, f.topic || f.text.slice(0, 70), 'erreur', row._rtx_id);
@@ -4657,7 +4845,8 @@ function mistakeForm(row) {
       {key: 'text', label: 'Énoncé / erreur commise', type: 'textarea', rows: 3, value: row ? row.text : '', mic: true},
       {key: 'fix', label: 'Correction', type: 'textarea', rows: 3, value: row ? row.fix : '', mic: true},
       {key: 'cause', label: 'Cause', type: 'select', options: CAUSES, value: row ? row.cause : 'cours'},
-      {key: 'redo', label: 'À refaire', type: 'check', text: 'Ajouter à « Exercices à refaire »', value: row ? row.redo : false}],
+      {key: 'redo', label: 'À refaire', type: 'check', text: 'Ajouter à « Exercices à refaire »', value: row ? row.redo : false},
+      {key: 'fixed', label: 'Corrigée', type: 'check', text: 'Erreur comprise et corrigée', value: row ? !!row.fixed : false}],
     extra: [{label: 'Créer une carte', run: v => { const e = collect(v); if (e) return e; makeCardFromMistake(row); return null; }}],
     onSave: collect,
     onDel: () => { for (const a of row.attach || []) RTX.attach.remove(a); px.remove('mistakes', row._rtx_id); toast('Erreur supprimée.'); }});
@@ -4759,18 +4948,42 @@ function sessionView() {
   return h + `<div style="text-align:right;margin-top:12px">${btn('Arrêter', 'rev:send', {}, 'ghost')}</div></section>`;
 }
 
+// ---- relecture des erreurs non corrigées (≈ 10 minutes)
+const REVIEW_MS = 600000;
+let mses = null, mtimer = null;
+const reviewQueue = s => list('mistakes').filter(m => !m.fixed && (!s || canon(m.subject) === s))
+  .sort((a, b) => String(a.seen_at || '').localeCompare(String(b.seen_at || '')) || String(a.date || '').localeCompare(String(b.date || '')));
+const clockText = () => { const l = Math.max(0, Math.ceil((REVIEW_MS - (Date.now() - mses.t0)) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; };
+const stopReview = () => { clearInterval(mtimer); mses = null; };
+function reviewView() {
+  const s = mses; let m = null;
+  while (s.i < s.ids.length) { m = find('mistakes', s.ids[s.i]); if (m) break; s.i++; }
+  const over = Date.now() - s.t0 >= REVIEW_MS && !s.shown;
+  let h = `<section class="card" style="--accent:var(--red)"><div class="row small muted" style="margin-bottom:8px"><span>Erreur ${Math.min(s.i + 1, s.ids.length)} / ${s.ids.length}</span><span class="sp"></span><b id="mclock" style="color:var(--cyan)">${clockText()}</b></div>`;
+  if (!m || over) return h + `<div style="text-align:center;padding:26px 0"><div style="font-size:20px;font-weight:800;margin:6px 0">${m ? 'Temps écoulé ⏱' : 'Relecture terminée 🎉'}</div><div class="muted">${s.ok} corrigée(s) · ${s.again} à revoir</div><div style="margin-top:16px">${btn('Fermer', 'rev:mstop', {})}</div></div></section>`;
+  const sj = canon(m.subject), ids = (m.attach || []).filter(i => RTX.attach.get(i));
+  h += `<div class="small" style="color:${subjColor(sj)};font-weight:800">${esc([sj, m.topic, m.cause].filter(Boolean).join(' · '))}</div>
+    <div style="font-size:17px;font-weight:700;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.text)}</div>${ids.length ? RTX.attach.html(ids, {removable: false}) : ''}`;
+  h += s.shown ? `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;color:var(--gold);white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.fix || 'Aucune correction notée : refais le raisonnement de tête.')}</div><div class="row" style="gap:10px;margin-top:14px"><button class="btn sp" style="--c:var(--gold);min-height:54px" data-act="rev:mans" data-ok="0">À revoir</button><button class="btn sp" style="--c:var(--green);min-height:54px" data-act="rev:mans" data-ok="1">✓ Corrigé</button></div>`
+    : `<div class="small muted" style="margin:10px 0">Cherche d’abord la bonne méthode, puis vérifie.</div><button class="btn full" style="min-height:54px" data-act="rev:mshow">Voir la correction</button>`;
+  return h + `<div style="text-align:right;margin-top:12px">${btn('Arrêter', 'rev:mstop', {}, 'ghost')}</div></section>`;
+}
+
 function tabErr() {
+  if (mses) return reviewView();
   const ms = list('mistakes'), counts = {};
   for (const m of ms) counts[m.cause || 'autre'] = (counts[m.cause || 'autre'] || 0) + 1;
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   let h = `<div class="row" style="margin-bottom:10px"><span class="sp small muted">Cahier d’erreurs</span>${ui.btn('＋ Erreur', 'rev:mistake-new', {sm: true})}</div>`;
+  const open = reviewQueue('').length;
+  if (open) h += `<div style="margin-bottom:10px">${btn(`▶ Relire mes erreurs (10 min · ${open} non corrigée(s))`, 'rev:msess', {})}</div>`;
   h += ui.kpis([ui.kpi('Erreurs', String(ms.length), 'dans le cahier', 'var(--red)'), ui.kpi('À refaire', String(ms.filter(m => m.redo).length), 'marquées', 'var(--orange)'), ui.kpi('Cause n° 1', top ? top[0] : '—', top ? top[1] + ' erreur(s)' : '', top ? CAUSE_COL[top[0]] : '')]);
   const mx = Math.max(1, ...Object.values(counts));
   h += ui.card('Erreurs par cause', Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<div data-act="ui:seg" data-k="rev:ec" data-v="${esc(ui.get('rev:ec', 'Toutes') === c ? 'Toutes' : c)}" style="padding:5px 0"><div class="row small" style="margin-bottom:3px"><span class="dot" style="background:${CAUSE_COL[c] || '#7F8BB3'}"></span><span class="sp">${esc(c)}</span><b>${n}</b></div><div class="bar" style="height:8px"><i style="width:${n / mx * 100}%;background:${CAUSE_COL[c] || '#7F8BB3'}"></i></div></div>`).join('') || ui.empty('Aucune erreur notée.'), {accent: 'var(--violet)'});
   h += `<div class="grid2" style="gap:8px;margin-bottom:10px">${filtSubj('rev:es', ['mistakes'])}${ui.select('rev:ec', ['Toutes', ...CAUSES], 'Toutes', 'Cause')}</div>`;
   const ec = ui.get('rev:ec', 'Toutes');
   const rows = ms.filter(m => inSubj('rev:es', m) && (ec === 'Toutes' || (m.cause || 'autre') === ec)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-  h += ui.card('Cahier', rows.slice(0, 80).map(m => `<div class="item" data-act="rev:mistake" data-id="${esc(m._rtx_id)}"><div class="row" style="gap:8px">${subjDot(canon(m.subject))}<b class="sp" style="overflow-wrap:anywhere">${esc(m.text)}</b>${(m.attach || []).length ? '<span class="small">📷</span>' : ''}<span class="tag" style="color:${CAUSE_COL[m.cause] || '#7F8BB3'};background:#ffffff12">${esc(m.cause || 'autre')}</span></div><div class="small muted" style="margin-top:2px">${esc(canon(m.subject))}${m.topic ? ' · ' + esc(m.topic) : ''} · ${px.frShort(m.date)}${m.redo ? ' · à refaire' : ''}</div>${m.fix ? `<div class="small" style="color:var(--soft);margin-top:3px;overflow-wrap:anywhere">→ ${esc(m.fix)}</div>` : ''}</div>`).join('') || ui.empty('Aucune erreur : c’est ici que tu progresses le plus.'), {accent: 'var(--red)'});
+  h += ui.card('Cahier', rows.slice(0, 80).map(m => `<div class="item" data-act="rev:mistake" data-id="${esc(m._rtx_id)}"><div class="row" style="gap:8px">${subjDot(canon(m.subject))}<b class="sp" style="overflow-wrap:anywhere">${m.fixed ? '<span style="color:var(--green)">✓ </span>' : ''}${esc(m.text)}</b>${(m.attach || []).length ? '<span class="small">📷</span>' : ''}<span class="tag" style="color:${CAUSE_COL[m.cause] || '#7F8BB3'};background:#ffffff12">${esc(m.cause || 'autre')}</span></div><div class="small muted" style="margin-top:2px">${esc(canon(m.subject))}${m.topic ? ' · ' + esc(m.topic) : ''} · ${px.frShort(m.date)}${m.redo ? ' · à refaire' : ''}</div>${m.fix ? `<div class="small" style="color:var(--soft);margin-top:3px;overflow-wrap:anywhere">→ ${esc(m.fix)}</div>` : ''}</div>`).join('') || ui.empty('Aucune erreur : c’est ici que tu progresses le plus.'), {accent: 'var(--red)'});
   return h;
 }
 
@@ -4810,6 +5023,17 @@ Object.assign(A, {
   'rev:mistake-new': () => mistakeForm(null),
   'rev:mistake': el => { const m = find('mistakes', gid(el)); if (m) mistakeForm(m); },
   'rev:redo-new': () => redoForm(null),
+  'rev:msess': () => {
+    const f = ui.get('rev:es', ALL), one = f !== ALL ? f : '', q = reviewQueue(one);
+    if (!q.length) return toast('Aucune erreur à relire.');
+    mses = {ids: q.map(m => m._rtx_id), i: 0, shown: false, ok: 0, again: 0, t0: Date.now()};
+    clearInterval(mtimer); mtimer = setInterval(() => { const c = document.getElementById('mclock'); if (c && mses) c.textContent = clockText(); }, 1000);
+    render();
+  },
+  'rev:mshow': () => { if (mses) { mses.shown = true; render(); } },
+  'rev:mans': el => { if (!mses) return; const id = mses.ids[mses.i], ok = el.dataset.ok === '1'; mses[ok ? 'ok' : 'again']++; mses.i++; mses.shown = false;
+    update('mistakes', id, r => { r.seen_at = new Date().toISOString().slice(0, 19); if (ok) r.fixed = true; }); changed('mistakes'); render(); },
+  'rev:mstop': () => { stopReview(); render(); },
   'rev:redo': el => { const r = find('redo', gid(el)); if (r) redoForm(r); },
   'rev:chk': el => el.classList.toggle('on'),
   'rev:fcancel': () => cancelForm(),
@@ -5570,6 +5794,10 @@ function sheetDetail() {
        <button class="btn sm ghost" data-s="mx" data-i="${i}" style="min-width:44px;min-height:40px">−</button><button class="btn sm" data-s="px" data-i="${i}" style="min-width:44px;min-height:40px">+</button></div><div style="margin-top:6px">${ui.bar(f, ui.grad(f), 8)}</div></div>`; }).join('')
      : `<div class="muted small" style="padding:8px 0">Aucun exercice détaillé : le sujet compte pour 100 %. Ajoute des exercices avec « Modifier ».</div>`}
    <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">${ex.length ? `<button class="btn" data-s="all1">+1 question par exercice</button>` : ''}<span class="sp"></span></div>
+   ${RTX.photos.FIELDS.map(([k, t]) => { const ids = r[k] || [];
+     return `<div class="kick" style="margin:14px 0 6px">${t} <span class="muted">· ${ids.length} page(s)</span></div><div>${ids.map((id, i) => `<span class="phcell"><img class="phth" data-ph="${esc(id)}" data-s="phview" data-k="${k}" data-i="${i}" alt="…"><b data-s="phrm" data-k="${k}" data-i="${i}">✕</b></span>`).join('')}</div>
+       <div class="row" style="gap:8px"><button class="btn sm ghost" data-s="phcam" data-k="${k}">📷 Prendre une page</button><button class="btn sm ghost" data-s="phadd" data-k="${k}">🖼 Importer des pages</button></div>`; }).join('')}
+   ${RTX.photos.lastError ? `<div class="small" style="color:var(--orange);margin-top:8px">${esc(RTX.photos.lastError)}</div>` : ''}
    <div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost" data-s="close">Fermer</button><button class="btn" style="--c:var(--red)" data-s="del">Supprimer</button><span class="sp"></span><button class="btn" data-s="edit">Modifier</button></div>`;
 }
 function sheetEdit() {
@@ -5594,7 +5822,15 @@ function sheetEdit() {
   <div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">Avancement</div>${bigBar({p, d: done, q: tot, has: tot > 0})}</div>
   <div class="row" style="margin-top:16px;gap:8px"><button class="btn ghost" data-s="cancel">Annuler</button><span class="sp"></span><button class="btn" data-s="save">Enregistrer</button></div>`;
 }
-function paint() { const el = dlg(); el.innerHTML = st.mode === 'edit' ? sheetEdit() : sheetDetail(); }
+function paint() { const el = dlg(); el.innerHTML = st.mode === 'edit' ? sheetEdit() : sheetDetail(); RTX.photos.fill(el); }
+async function addPhotos(key, camera) {
+  const id = st.id, files = await RTX.photos.pick(camera); if (!files.length) return;
+  const row = () => px.get('solved', id);
+  let cur0 = row(); if (!cur0) return;
+  const added = await RTX.photos.addFiles(files, RTX.photos.MAX_PAGES - (cur0[key] || []).length); if (!added.length) return;
+  if (!st || st.id !== id) { px.edit('solved', id, r => { r[key] = [...(r[key] || []), ...added]; }); return; }
+  persist(r => { r[key] = [...(r[key] || []), ...added]; }); paint();
+}
 function close() { const el = dlg(); st = null; if (el.open) el.close(); }
 function persist(fn) { // modifie la ligne ouverte (id provisoire géré)
   const wasTmp = String(st.id).startsWith('#'), idx = wasTmp ? +st.id.slice(1) : -1;
@@ -5620,8 +5856,11 @@ function onClick(e) {
     else if (a === 'edit') { st.mode = 'edit'; st.draft = draftOf(cur()); paint(); }
     else if (a === 'learn') { const r = cur(); if (r && RTX.srs) RTX.srs.learnChapter(r.subject, b.dataset.v, r._rtx_id || ''); }
     else if (a === 'learnall') { const r = cur(); if (r && RTX.srs) RTX.srs.learnChaptersOf(r); }
+    else if (a === 'phcam' || a === 'phadd') addPhotos(b.dataset.k, a === 'phcam');
+    else if (a === 'phview') RTX.photos.view(cur(), b.dataset.k, i);
+    else if (a === 'phrm') { const k = b.dataset.k, pid = (cur()[k] || [])[i]; if (pid && confirm('Retirer cette page ?')) { persist(r => { r[k] = (r[k] || []).filter(x => x !== pid); }); RTX.photos.remove(pid); paint(); } }
     else if (a === 'close') close();
-    else if (a === 'del') { if (confirm('Supprimer ce sujet ?')) { const id = st.id; close(); px.remove('solved', id); toast('Sujet supprimé.'); } }
+    else if (a === 'del') { if (confirm('Supprimer ce sujet ?')) { const id = st.id; RTX.photos.removeAll(cur() || {}); close(); px.remove('solved', id); toast('Sujet supprimé.'); } }
     return;
   }
   sync();
@@ -5641,7 +5880,7 @@ function save() {
   const ex = d.exercises.map((e, i) => clampEx({name: String(e.name).trim() || 'Exercice ' + (i + 1), questions: e.questions, done: e.done})).filter(e => e.questions > 0);
   const f = {date: px.iso(px.pdate(d.date)), bank: d.bank, subject: d.subject, topic: d.topic.trim(), note: d.note};
   const id = st.id, isNew = !id;
-  if (isNew) { const row = {...f}; if (d.chapters.length) row.chapters = [...d.chapters]; if (ex.length) row.exercises = ex; append('solved', row); changed('solved'); close(); }
+  if (isNew) { const row = {...f}; if (d.chapters.length) row.chapters = [...d.chapters]; if (ex.length) row.exercises = ex; append('solved', row); changed('solved'); const last = list('solved').length - 1; st.id = list('solved')[last]._rtx_id || '#' + last; st.mode = 'detail'; paint(); }
   else { persist(r => { Object.assign(r, f); if (d.chapters.length || 'chapters' in r) r.chapters = [...d.chapters]; if (ex.length || 'exercises' in r) r.exercises = ex; }); st.mode = 'detail'; paint(); }
   toast(isNew ? 'Sujet ajouté.' : 'Sujet modifié.');
 }
@@ -6232,7 +6471,7 @@ function doRender() {
   const y = window.scrollY, same = view.dataset.page === S.tab;
   view.innerHTML = html; view.dataset.page = S.tab;
   if (!same) animateIn(view);
-  if (same) window.scrollTo(0, y); else { view.classList.remove('pgin'); void view.offsetWidth; view.classList.add('pgin'); clearTimeout(view._pt); view._pt = setTimeout(() => view.classList.remove('pgin'), 900); }
+  if (same) window.scrollTo(0, y); else { view.classList.remove('pgin'); void view.offsetWidth; view.classList.add('pgin'); clearTimeout(view._pt); view._pt = setTimeout(() => view.classList.remove('pgin'), 1300); }
   const p = RTX.pages[S.tab]; if (p && p.after) { try { p.after(view); } catch (e) { console.error(e); } }
   tick();
   if (RTX.hooks.afterRender) RTX.hooks.afterRender();
