@@ -1,6 +1,6 @@
 /* Service worker Road to X : ouverture hors-ligne de la PWA (GitHub Pages). Version injectée par build.py.
    Réseau d'abord pour la page (les mises à jour arrivent), cache en secours hors-ligne. Ne touche JAMAIS aux requêtes cross-origin (Supabase). */
-const CACHE = 'rtx-96b47a950e';
+const CACHE = 'rtx-72b8cfb396';
 const SHELL = ['./', 'index.html', 'roadtox.webmanifest', 'icone-roadtox-180.png', 'icone-roadtox-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rtx-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

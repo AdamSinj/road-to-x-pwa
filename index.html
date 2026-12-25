@@ -1951,7 +1951,7 @@ function build_rows(engine, data, today, screen, days = 371) {
     const teeth = Math.max(Math.trunc(K().safe_float(h.teeth === undefined ? 0 : h.teeth)), arr(h.brush_log).filter(obj).length);
     rows[d] = {date: d, wd: wd(d), tracked: !!rec.tracked, work: rec.work, courses: rec.courses, lost: rec.lost, ratio: rec.ratio, sleep: night, teeth,
       prayers: PRAYERS.filter(k => dn[k]).length, goal_events: ev[d] || 0, goal_done: done[d] ? done[d].size : 0,
-      screen: (!screen || !(d in screen)) ? null : screen[d] / 3600};
+      screen: (!screen || !(d in screen)) ? null : screen[d] / 3600, holiday: !!engine.is_holiday(d)};
   }
   return rows;
 }
@@ -1973,10 +1973,10 @@ function overdue_goals(data, today) {
 }
 function streak(rows, pred, today) {
   const ds = Object.keys(rows).sort(strCmp), ok = {}; let best = 0, run = 0;
-  for (const d of ds) { ok[d] = !!pred(rows[d]); run = ok[d] ? run + 1 : 0; best = Math.max(best, run); }
+  for (const d of ds) { ok[d] = !!pred(rows[d]); if (!ok[d] && rows[d].holiday) continue; run = ok[d] ? run + 1 : 0; best = Math.max(best, run); }
   const today_ok = !!ok[today]; let d = today_ok ? today : add_days(today, -1), cur = 0;
-  while (ok[d]) { cur++; d = add_days(d, -1); }
-  return {current: cur, best, today_ok, at_risk: cur > 0 && !today_ok};
+  while (ok[d] || (rows[d] && rows[d].holiday)) { if (ok[d]) cur++; d = add_days(d, -1); }
+  return {current: cur, best, today_ok, at_risk: cur > 0 && !today_ok && !(rows[today] && rows[today].holiday)};
 }
 const STREAKS = [['work', 'Travail ≥ 1 h', r => r.tracked && r.work >= 1.0], ['brush', 'Brossage ≥ 2 fois', r => r.teeth >= 2],
   ['sleep', 'Sommeil ≥ 7 h', r => r.sleep !== null && r.sleep >= 7.0], ['goals', 'Objectifs avancés', r => r.goal_events >= 1]];
@@ -2533,6 +2533,62 @@ px.hbars = (counts, colorFn, actKey) => {
   return items.map(([k, v]) => `<div ${actKey ? `data-act="ui:seg" data-k="${actKey}" data-v="${esc(k)}"` : ''} style="padding:5px 0"><div class="row small" style="margin-bottom:3px"><span class="dot" style="background:${colorFn(k)}"></span><span class="sp">${esc(k)}</span><b>${v}</b></div><div class="bar" style="height:8px"><i style="width:${v / mx * 100}%;background:${colorFn(k)}"></i></div></div>`).join('');
 };
 const ui_empty = t => RTX.ui.empty(t);
+})();
+
+/* ==== pages/_report.js ==== */
+/* Rapport en lecture seule pour un professeur. Parité PC : v14/rtx_report.py. Jamais de sommeil, santé, Dîn, journal ni photos. */
+(function () {
+const R = RTX.report = {};
+const addDays = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+const SECTIONS = [['hours', 'Heures de travail (8 semaines)'], ['averages', 'Moyennes par matière'], ['grades', '15 dernières notes'], ['subjects', '15 derniers sujets traités'], ['mistakes', 'Erreurs par cause']];
+const CSS = 'body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:0 auto;padding:20px 16px;color:#141a33;background:#fff}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 8px;border-bottom:2px solid #2f5fe3;padding-bottom:4px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid #e3e7f3;vertical-align:top}.b{height:10px;background:#2f5fe3;border-radius:5px;min-width:2px}.m{color:#667099;font-size:13px}';
+const n = (v, d = 1) => Number(v).toFixed(d).replace('.', ',');
+const table = (head, rows) => rows.length ? `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="m">Aucune donnée.</p>';
+R.build = sections => {
+  const px = RTX.px, today = new Date(), t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const short = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  const recent = key => list(key).map(r => [px.pdate(r.date), r]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 15);
+  let h = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi de prépa</title><style>${CSS}</style><h1>Suivi de prépa</h1><p class="m">Rapport du ${short(today)}/${today.getFullYear()}</p>`;
+  for (const [key, title] of SECTIONS) {
+    if (!sections.includes(key)) continue;
+    h += `<h2>${title}</h2>`;
+    if (key === 'hours') {
+      const eng = RTX.engine(), monday = addDays(t0, -((t0.getDay() + 6) % 7)), weeks = [];
+      for (let i = 7; i >= 0; i--) { const s = addDays(monday, -7 * i), end = addDays(s, 6); weeks.push([s, eng.range_records(s, end > t0 ? t0 : end).reduce((a, r) => a + (r.work || 0), 0)]); }
+      const top = Math.max(1, ...weeks.map(w => w[1]));
+      h += table(['Semaine du', 'Travail personnel', ''], weeks.map(([s, v]) => [short(s), `${n(v)} h`, `<div class="b" style="width:${Math.round(100 * v / top)}%"></div>`]));
+    } else if (key === 'averages') {
+      const pr = S.payload.prefs || {}, G = RTX.gradesCalc, av = G.averages(G.itemsFrom(list('grades')), pr.coefs || {}), tg = pr.targets || {};
+      h += table(['Matière', 'Moyenne / 20', 'Notes', 'Objectif'], Object.keys(av.by).sort().map(s => [esc(s), n(av.by[s].avg, 2), av.by[s].n, typeof tg[s] === 'number' ? n(tg[s]) : '—']));
+      if (av.general != null) h += `<p><b>Moyenne générale pondérée : ${n(av.general, 2)} / 20</b></p>`;
+    } else if (key === 'grades') {
+      h += table(['Date', 'Épreuve', 'Matière', 'Note / 20', 'Rang', 'Commentaire'], recent('grades').filter(([, g]) => px.gradeValue(g) != null).map(([d, g]) =>
+        [short(d), esc(g.type || ''), esc(px.canonSubject(g.subject)), n(px.gradeValue(g), 2), esc(g.rank && g.class_size ? `${g.rank} / ${g.class_size}` : '—'), esc(g.comment || '')]));
+    } else if (key === 'subjects') {
+      h += table(['Date', 'Sujet', 'Matière', 'Avancement'], recent('solved').map(([d, r]) => [short(d), esc(`${r.bank || ''} ${r.topic || ''}`), esc(px.canonSubject(r.subject)), `${Math.round(100 * RTX.core.solved_progress(r))} %`]));
+    } else {
+      const c = {}; for (const m of list('mistakes')) { const k = m.cause || 'autre'; c[k] = c[k] || [0, 0]; c[k][0]++; if (m.fixed) c[k][1]++; }
+      h += table(['Cause', 'Erreurs', 'Corrigées'], Object.entries(c).sort((a, b) => b[1][0] - a[1][0]).map(([k, v]) => [esc(k), v[0], v[1]]));
+    }
+  }
+  return h;
+};
+RTX.actions['report:open'] = () => {
+  const d = document.getElementById('dlg'); d.style.cssText = 'width:min(96vw,480px)';
+  d.innerHTML = `<div class="kick">Rapport pour un professeur</div><div class="small muted">Un fichier à envoyer, lisible sans compte. Sommeil, santé, Dîn, journal et photos n’y figurent jamais.</div>
+    ${SECTIONS.map(([k, t]) => `<label class="row small" style="gap:8px"><input type="checkbox" data-s="${k}" style="width:auto" ${k === 'mistakes' ? '' : 'checked'}>${esc(t)}</label>`).join('')}
+    <div class="row" style="margin-top:14px;gap:8px"><button type="button" class="btn ghost" data-r="no">Annuler</button><span class="sp"></span><button type="button" class="btn" data-r="ok">Envoyer</button></div>`;
+  d.onclick = async e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    const keys = [...d.querySelectorAll('[data-s]')].filter(c => c.checked).map(c => c.dataset.s);
+    d.onclick = null; d.close(); d.style.cssText = '';
+    if (b.dataset.r !== 'ok') return;
+    const file = new File([R.build(keys)], `Suivi prepa ${dayKey()}.html`, {type: 'text/html'});
+    if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file]}); } catch (e) {} return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  };
+  d.showModal();
+};
 })();
 
 /* ==== pages/analyses.js ==== */
@@ -3566,7 +3622,7 @@ function renderResults() {
   let best = null;
   for (const o of rows) { const rk = parseInt(o.r.rank), n = parseInt(o.r.class_size); if (isFinite(rk) && isFinite(n) && n > 1) { const p = (rk - 1) / (n - 1); if (!best || p < best.p) best = {p, rk, n, o}; } }
   const last = rows[rows.length - 1], m = RTX.engine().rank_metrics(px.iso(px.today())).notes;
-  let h = `<div class="row" style="gap:8px;margin-bottom:10px">${ui.btn('＋ Note', 'grades:add', {sm: true})}${ui.btn('＋ Colle', 'grades:add-colle', {sm: true, c: 'var(--violet)'})}</div>`;
+  let h = `<div class="row" style="gap:8px;margin-bottom:10px">${ui.btn('＋ Note', 'grades:add', {sm: true})}${ui.btn('＋ Colle', 'grades:add-colle', {sm: true, c: 'var(--violet)'})}<span class="sp"></span>${ui.btn('Rapport prof', 'report:open', {sm: true, ghost: true})}</div>`;
   h += ui.seg('grades:mode', ['DS & concours', 'Colles', 'Toutes'], 'DS & concours');
   h += `<div style="margin-bottom:10px">${ui.select('grades:subj', [ALL, ...px.subjects()], ALL, 'Matière')}</div>`;
   h += ui.kpis([ui.kpi('Moyenne', avg == null ? '—' : px.f(avg, 2), `${vals.length} note(s)`, avg == null ? '' : ui.grad(K.interp(avg, RTX.C.GRADE_CURVE) / 100)),
@@ -3765,6 +3821,7 @@ RTX.page('home', {
       <div class="mono" id="hTimer" style="font-size:44px;font-weight:800;margin:12px 0 8px;color:${t.running ? 'var(--cyan)' : t.active ? 'var(--orange)' : 'var(--text)'}">${fmtDur(el)}</div>
       <div class="row" style="gap:10px"><button class="btn sp" style="min-height:46px;${t.running ? '--c:var(--gold)' : ''}" data-act="home:timer">${t.running ? '❚❚ Pause' : t.active ? '▶ Reprendre' : '▶ Démarrer'}</button><button class="btn sp" style="--c:var(--red);min-height:46px" data-act="home:stop" ${t.active ? '' : 'disabled'}>■ Terminer</button></div>
       ${RTX.pomo ? RTX.pomo.row() : ''}
+      <button class="btn sm ghost" data-act="home:noscreen" style="margin-top:8px">Pause sans écran</button>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="row" style="gap:10px"><div class="sp small" style="color:var(--soft)" id="hSleep">${esc(sl)}</div><button class="btn" style="min-height:44px;${tr.running ? '--c:var(--gold)' : ''}" data-act="home:sleep">☾ ${tr.running ? 'Je me réveille' : 'Je vais dormir'}</button></div>`, {accent: 'var(--cyan)'});
     parts.quick = RTX.quick ? RTX.quick.card() : '';
@@ -3816,7 +3873,32 @@ RTX.page('home', {
     if (now.getSeconds() % 30 === 0 && !(document.activeElement && /SELECT|INPUT/.test(document.activeElement.tagName))) render();
   },
 });
+const IDEAS = ['Bois un verre d’eau.', 'Marche quelques minutes.', 'Regarde au loin, par la fenêtre.', 'Étire ton dos et ta nuque.', 'Pose le téléphone et éloigne-toi.'];
+function screenFree(minutes) {
+  if (tget().running) tPause();
+  const end = Date.now() + minutes * 60000, el = document.createElement('dialog');
+  el.style.cssText = 'width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;border:0;background:#03060F;color:#EEF2FF;text-align:center';
+  el.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px"><div style="color:var(--cyan);font-weight:800;letter-spacing:.1em">PAUSE SANS ÉCRAN</div><div class="mono" data-c style="font-size:72px;font-weight:800"></div><div data-i style="color:#C3CCEE;padding:0 24px"></div><button class="btn ghost" data-x style="margin-top:40px">Arrêter la pause</button></div>';
+  document.body.appendChild(el);
+  let lock = null, timer = null;
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { lock = l; }).catch(() => {}); } catch (e) {}
+  const stop = () => { clearInterval(timer); if (lock) lock.release(); el.remove(); };
+  const tick = () => {
+    const left = Math.round((end - Date.now()) / 1000);
+    if (left <= 0) { clearInterval(timer); el.querySelector('[data-c]').textContent = '00:00'; el.querySelector('[data-i]').textContent = 'Pause terminée. Au travail !'; if (navigator.vibrate) navigator.vibrate(300); return; }
+    el.querySelector('[data-c]').textContent = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+    el.querySelector('[data-i]').textContent = IDEAS[Math.floor(left / 45) % IDEAS.length];
+  };
+  el.querySelector('[data-x]').onclick = stop; el.oncancel = stop;
+  tick(); timer = setInterval(tick, 500); el.showModal();
+}
 Object.assign(RTX.actions, {
+  'home:noscreen': () => {
+    const d = document.getElementById('dlg'); d.style.cssText = 'width:min(92vw,360px)';
+    d.innerHTML = `<div class="kick">Pause sans écran</div><div class="row" style="gap:8px;margin-top:10px">${[5, 10, 15].map(m => `<button class="btn sp" data-ns="${m}">${m} min</button>`).join('')}</div><button class="btn ghost full" data-ns="0" style="margin-top:12px">Annuler</button>`;
+    d.onclick = e => { const b = e.target.closest('[data-ns]'); if (!b) return; d.onclick = null; d.close(); d.style.cssText = ''; if (+b.dataset.ns) screenFree(+b.dataset.ns); };
+    d.showModal();
+  },
   'home:timer': () => tget().running ? tPause() : tStart(),
   'home:stop': () => tStop(),
   'home:subject': el => tSubject(el.value),
@@ -4723,6 +4805,43 @@ function makeCards(subject, pairs, src, srcId) {
   if (n) changed('cards');
   return [n, s];
 }
+function parseImport(text) {
+  const cards = [], chapters = [], q = s => s.trim().replace(/^"+|"+$/g, '').trim();
+  for (let line of String(text || '').split(/[\r\n]+/)) {
+    line = line.trim().replace(/^\ufeff/, ''); if (!line) continue;
+    if (line.startsWith('#')) { const n = line.replace(/^#+/, '').trim(); if (n && !chapters.includes(n)) chapters.push(n); continue; }
+    for (const sep of ['::', '\t', ';', ' : ']) { const i = line.indexOf(sep); if (i < 0) continue;
+      const a = q(line.slice(0, i)), b = q(line.slice(i + sep.length).replace(/;+$/, '')); if (a && b) cards.push([a, b]); break; }
+  }
+  return {cards, chapters};
+}
+srs.parseImport = parseImport;
+const decode = buf => { try { return new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); } };
+RTX.actions['rev:import'] = () => {
+  const d = document.getElementById('dlg'); d.style.cssText = 'width:min(96vw,560px);max-height:94vh';
+  d.innerHTML = `<div class="kick">Importer des cartes</div><label>Matière</label><select id="imS">${px.subjects().map(s => `<option>${esc(s)}</option>`).join('')}</select>
+    <label>Fichier .txt ou .csv (Excel : « Enregistrer sous » CSV)</label><input type="file" id="imF" accept=".txt,.csv,.tsv,text/plain,text/csv">
+    <label>… ou colle le texte</label><textarea id="imT" rows="7" placeholder="# Séries&#10;Critère de d’Alembert :: …"></textarea>
+    <div class="small muted" style="margin-top:6px">Une carte par ligne : recto :: verso (ou ; ou tabulation). « # Nom » = un chapitre.</div>
+    <label class="row small" style="gap:8px"><input type="checkbox" id="imC" style="width:auto"> Programmer la révision des chapitres (J+1, 3, 7, 21)</label>
+    <div class="small" id="imN" style="margin-top:6px;color:var(--cyan)"></div>
+    <div class="row" style="margin-top:14px;gap:8px"><button type="button" class="btn ghost" data-im="no">Annuler</button><span class="sp"></span><button type="button" class="btn" data-im="ok">Importer</button></div>`;
+  const $i = id => d.querySelector('#' + id), count = () => { const r = parseImport($i('imT').value); $i('imN').textContent = `${r.cards.length} carte(s) · ${r.chapters.length} chapitre(s) détecté(s)`; };
+  $i('imT').oninput = count;
+  $i('imF').onchange = async () => { const f = $i('imF').files[0]; if (!f) return; $i('imT').value = decode(await f.arrayBuffer()); count(); };
+  const end = () => { d.onclick = null; d.onclose = null; d.style.cssText = ''; };
+  d.onclose = end; d.oncancel = () => {};
+  d.onclick = e => {
+    const b = e.target.closest('[data-im]'); if (!b) return;
+    if (b.dataset.im === 'no') return d.close();
+    const r = parseImport($i('imT').value), subj = $i('imS').value, plan = $i('imC').checked && r.chapters.length;
+    if (!r.cards.length && !plan) return toast('Rien à importer.');
+    const [n, s] = makeCards(subj, r.cards, 'import', 'import:' + subj);
+    if (plan) for (const c of r.chapters) learnChapter(subj, c, '', true);
+    d.close(); toast(`${n} carte(s) ajoutée(s)${s ? `, ${s} déjà présente(s)` : ''}${plan ? `, ${r.chapters.length} chapitre(s) programmé(s)` : ''}.`); render();
+  };
+  d.showModal();
+};
 function ensureRedo(subject, title, source, srcId) {
   const id = srcId ? 'redo-' + srcId : null; if (id && find('redo', id)) return null;
   const row = {subject: canon(subject), title, source, src_id: srcId || '', due: addDays(dayKey(), REDO_DAYS), done: false}; if (id) row._rtx_id = id;
@@ -4928,7 +5047,7 @@ function tabCards() {
   for (const c of cards) { counts[Math.max(0, Math.min(5, int(c.box)))]++; if (String(c.due || today).slice(0, 10) <= today) due++; }
   const mx = Math.max(1, ...counts);
   let h = ui.kpis([ui.kpi('Cartes', String(cards.length), 'dans le paquet', 'var(--violet)'), ui.kpi('Dues', String(due), due ? 'à réviser maintenant' : 'rien à faire', due ? 'var(--cyan)' : 'var(--green)'), ui.kpi('Maîtrisées', String(counts[5]), 'boîte 5 · 30 j', 'var(--green)')]);
-  h += `<div class="row" style="gap:8px;margin-bottom:10px">${due ? btn(`▶ Session (${due})`, 'rev:sess', {s: ''}) : ''}<span class="sp"></span>${ui.btn('＋ Carte', 'rev:card-new', {sm: true, ghost: true})}</div>`;
+  h += `<div class="row" style="gap:8px;margin-bottom:10px">${due ? btn(`▶ Session (${due})`, 'rev:sess', {s: ''}) : ''}<span class="sp"></span>${ui.btn('Importer', 'rev:import', {sm: true, ghost: true})}${ui.btn('＋ Carte', 'rev:card-new', {sm: true, ghost: true})}</div>`;
   h += ui.card('Boîtes de Leitner <span class="muted" style="text-transform:none">· ' + LEITNER_DAYS.map(d => d + ' j').join(' · ') + '</span>', counts.map((n, b) => `<div class="row small" style="padding:3px 0;gap:8px"><span style="width:56px;color:var(--soft)">Boîte ${b}</span><div class="sp">${ui.bar(n / mx, ui.grad(b / 5), 8)}</div><b style="min-width:24px;text-align:right">${n}</b></div>`).join(''), {accent: 'var(--violet)'});
   h += `<div style="margin-bottom:10px">${filtSubj('rev:cs', ['cards'])}</div>`;
   const rows = cards.filter(c => inSubj('rev:cs', c)).sort((a, b) => String(a.due || '').localeCompare(String(b.due || '')));
